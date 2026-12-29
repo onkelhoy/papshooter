@@ -12,9 +12,10 @@ const report = { agent: navigator.userAgent.replace(/.*(Version|Chrome)/, "$1"),
 try
 {
     const canvas = document.querySelector("canvas"), size = query.get("size")?.split("x").map(Number);
-    if (size) { canvas.style.width = `${size[0] / devicePixelRatio}px`; canvas.style.height = `${size[1] / devicePixelRatio}px`; }
     const game = await start("canvas"), { player, parts: { stage, controls } } = game, { engine } = game, layer = engine.layers.main;
     if (game.sharpness && !query.has("adapt")) game.sharpness.update = () => { };
+    // after the game picked its own size
+    if (size) { canvas.style.transform = "none"; canvas.style.width = `${size[0] / devicePixelRatio}px`; canvas.style.height = `${size[1] / devicePixelRatio}px`; }
     window.game = game;
     // on board, no menu
     game.aboard = game.menu.hidden = true;
