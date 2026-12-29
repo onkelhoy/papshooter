@@ -1,7 +1,7 @@
 {
     "name": "@web-shooter/root",
     "version": "0.0.0",
-    "description": "high pace shooter game directly in bropwser with multiuplayuer support ",
+    "description": "Fast shooter in the browser on a big cargo ship in the North Sea, WebGPU and peer to peer, built on papit.",
     "private": true,
     "scripts": {
         "analyse": "npm run analyse --workspaces --if-present",
@@ -11,7 +11,9 @@
         "test": "node bin/test.mjs",
         "create": "npm create @papit -- --package",
         "showcase": "node bin/showcase.mjs",
+        "pages": "npm run pages --workspace=@web-shooter/game",
         "start": "npx @papit/server --serve --info",
+        "papit:local": "node bin/papit-local.mjs",
         "version:reset": "npx @papit/version --reset",
         "version:sync": "npx @papit/version --sync"
     },
@@ -27,7 +29,7 @@
     "license": "MIT",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/henry/web-shooter.git"
+        "url": "git+https://github.com/onkelhoy/papshooter.git"
     },
     "workspaces": [
         "packages/**/*",
@@ -37,6 +39,7 @@
     "devDependencies": {
         "esbuild": "0.27.2",
         "typescript": "5.9.3",
+        "@webgpu/types": "*",
         "@papit/bundle-ts": "*",
         "@papit/bundle-js": "*",
         "@papit/arguments": "*",

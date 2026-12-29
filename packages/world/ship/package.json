@@ -1,0 +1,74 @@
+{
+  "name": "@web-shooter/ship",
+  "description": "The map: a cargo ship as data (solids, ladders, pipes, lamps, spawns) and its mesh.",
+  "keywords": [
+    "papit",
+    "game",
+    "typescript",
+    "ship"
+  ],
+  "version": "0.0.1",
+  "scripts": {
+    "build": "npx @papit/build -- --error --ancestors",
+    "watch": "tsc -w",
+    "start": "npx @papit/server --info --live",
+    "preversion": "papit-version",
+    "postversion": "papit-version",
+    "component": "npm create @papit -- --component"
+  },
+  "main": "./lib/bundle.js",
+  "types": "./lib/bundle.d.ts",
+  "type": "module",
+  "files": [
+    "asset/",
+    "lib/"
+  ],
+  "exports": {
+    ".": {
+      "import": "./lib/bundle.js",
+      "types": "./lib/bundle.d.ts"
+    }
+  },
+  "author": "henry",
+  "private": true,
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/onkelhoy/papshooter/tree/main/packages/world/ship",
+  "bugs": {
+    "url": "https://github.com/onkelhoy/papshooter/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/onkelhoy/papshooter.git",
+    "directory": "packages/world/ship"
+  },
+  "sideEffects": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@papit/game-mesh": "*",
+    "@web-shooter/mover": "*"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "browserslist": [
+    "defaults",
+    "not IE 11",
+    "not dead"
+  ],
+  "papit": {
+    "publish": true,
+    "type": "game",
+    "main": "ship",
+    "components": {
+      "ship": {
+        "className": "Ship"
+      }
+    }
+  }
+}

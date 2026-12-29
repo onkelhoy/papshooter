@@ -1,0 +1,217 @@
+{
+ "barrel-red": {
+  "url": "models/props/barrel_03/barrel_03.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/barrel_03/textures/barrel_03_diff_1k.jpg",
+    "models/props/barrel_03/textures/barrel_03_nor_gl_1k.jpg",
+    "models/props/barrel_03/textures/barrel_03_arm_1k.jpg"
+   ]
+  }
+ },
+ "barrel-blue": {
+  "url": "models/props/Barrel_02/Barrel_02.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/Barrel_02/textures/Barrel_02_diff_1k.jpg",
+    "models/props/Barrel_02/textures/Barrel_02_nor_gl_1k.jpg",
+    "models/props/Barrel_02/textures/Barrel_02_arm_1k.jpg"
+   ]
+  }
+ },
+ "barrel-rust": {
+  "url": "models/props/Barrel_01/Barrel_01.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/Barrel_01/textures/Barrel_01_explosive_diff_1k.jpg",
+    "models/props/Barrel_01/textures/Barrel_01_explosive_nor_gl_1k.jpg",
+    "models/props/Barrel_01/textures/Barrel_01_explosive_arm_1k.jpg"
+   ]
+  }
+ },
+ "crate": {
+  "url": "models/props/wooden_crate_02/wooden_crate_02.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/wooden_crate_02/textures/wooden_crate_02_diff_1k.jpg",
+    "models/props/wooden_crate_02/textures/wooden_crate_02_nor_gl_1k.jpg",
+    "models/props/wooden_crate_02/textures/wooden_crate_02_arm_1k.jpg"
+   ],
+   "1.0": [
+    "models/props/wooden_crate_02/textures/wooden_crate_02_diff_1k.jpg",
+    "models/props/wooden_crate_02/textures/wooden_crate_02_nor_gl_1k.jpg",
+    "models/props/wooden_crate_02/textures/wooden_crate_02_arm_1k.jpg"
+   ]
+  }
+ },
+ "ammo-crate": {
+  "url": "models/props/old_military_crate/old_military_crate.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/old_military_crate/textures/old_military_crate_diff_1k.jpg",
+    "models/props/old_military_crate/textures/old_military_crate_nor_gl_1k.jpg",
+    "models/props/old_military_crate/textures/old_military_crate_arm_1k.jpg"
+   ],
+   "1.0": [
+    "models/props/old_military_crate/textures/old_military_crate_diff_1k.jpg",
+    "models/props/old_military_crate/textures/old_military_crate_nor_gl_1k.jpg",
+    "models/props/old_military_crate/textures/old_military_crate_arm_1k.jpg"
+   ],
+   "2.0": [
+    "models/props/old_military_crate/textures/old_military_crate_diff_1k.jpg",
+    "models/props/old_military_crate/textures/old_military_crate_nor_gl_1k.jpg",
+    "models/props/old_military_crate/textures/old_military_crate_arm_1k.jpg"
+   ],
+   "3.0": [
+    "models/props/old_military_crate/textures/old_military_crate_diff_1k.jpg",
+    "models/props/old_military_crate/textures/old_military_crate_nor_gl_1k.jpg",
+    "models/props/old_military_crate/textures/old_military_crate_arm_1k.jpg"
+   ],
+   "4.0": [
+    "models/props/old_military_crate/textures/old_military_crate_diff_1k.jpg",
+    "models/props/old_military_crate/textures/old_military_crate_nor_gl_1k.jpg",
+    "models/props/old_military_crate/textures/old_military_crate_arm_1k.jpg"
+   ]
+  }
+ },
+ "propane": {
+  "url": "models/props/propane_tank/propane_tank.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/propane_tank/textures/propane_tank_diff_1k.jpg",
+    "models/props/propane_tank/textures/propane_tank_nor_gl_1k.jpg",
+    "models/props/propane_tank/textures/propane_tank_arm_1k.jpg"
+   ]
+  }
+ },
+ "gas-bottle": {
+  "url": "models/props/small_lpg_tank/small_lpg_tank.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/small_lpg_tank/textures/small_lpg_tank_diff_1k.jpg",
+    "models/props/small_lpg_tank/textures/small_lpg_tank_nor_gl_1k.jpg",
+    "models/props/small_lpg_tank/textures/small_lpg_tank_arm_1k.jpg"
+   ]
+  }
+ },
+ "extinguisher": {
+  "url": "models/props/korean_fire_extinguisher_01/korean_fire_extinguisher_01.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/korean_fire_extinguisher_01/textures/korean_fire_extinguisher_01_body_diff_1k.jpg",
+    "models/props/korean_fire_extinguisher_01/textures/korean_fire_extinguisher_01_body_nor_gl_1k.jpg",
+    "models/props/korean_fire_extinguisher_01/textures/korean_fire_extinguisher_01_body_arm_1k.jpg"
+   ],
+   "0.1": [
+    "models/props/korean_fire_extinguisher_01/textures/korean_fire_extinguisher_01_glass_diff_1k.jpg",
+    "models/props/korean_fire_extinguisher_01/textures/korean_fire_extinguisher_01_glass_nor_gl_1k.jpg",
+    "models/props/korean_fire_extinguisher_01/textures/korean_fire_extinguisher_01_glass_arm_1k.jpg"
+   ],
+   "0.2": [
+    "models/props/korean_fire_extinguisher_01/textures/korean_fire_extinguisher_01_paper_diff_1k.jpg",
+    "models/props/korean_fire_extinguisher_01/textures/korean_fire_extinguisher_01_paper_nor_gl_1k.jpg",
+    "models/props/korean_fire_extinguisher_01/textures/korean_fire_extinguisher_01_paper_arm_1k.jpg"
+   ]
+  }
+ },
+ "life-jacket": {
+  "url": "models/props/life_jacket/life_jacket.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/life_jacket/textures/life_jacket_diff_1k.jpg",
+    "models/props/life_jacket/textures/life_jacket_nor_gl_1k.jpg",
+    "models/props/life_jacket/textures/life_jacket_arm_1k.jpg"
+   ]
+  }
+ },
+ "tool-chest": {
+  "url": "models/props/metal_tool_chest/metal_tool_chest.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/metal_tool_chest/textures/metal_tool_chest_diff_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_nor_gl_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_arm_1k.jpg"
+   ],
+   "1.0": [
+    "models/props/metal_tool_chest/textures/metal_tool_chest_diff_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_nor_gl_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_arm_1k.jpg"
+   ],
+   "2.0": [
+    "models/props/metal_tool_chest/textures/metal_tool_chest_diff_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_nor_gl_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_arm_1k.jpg"
+   ],
+   "3.0": [
+    "models/props/metal_tool_chest/textures/metal_tool_chest_diff_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_nor_gl_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_arm_1k.jpg"
+   ],
+   "4.0": [
+    "models/props/metal_tool_chest/textures/metal_tool_chest_diff_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_nor_gl_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_arm_1k.jpg"
+   ],
+   "5.0": [
+    "models/props/metal_tool_chest/textures/metal_tool_chest_diff_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_nor_gl_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_arm_1k.jpg"
+   ],
+   "6.0": [
+    "models/props/metal_tool_chest/textures/metal_tool_chest_diff_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_nor_gl_1k.jpg",
+    "models/props/metal_tool_chest/textures/metal_tool_chest_arm_1k.jpg"
+   ]
+  }
+ },
+ "desk": {
+  "url": "models/props/metal_office_desk/metal_office_desk.gltf",
+  "maps": {
+   "0.0": [
+    "models/props/metal_office_desk/textures/metal_office_desk_diff_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_nor_gl_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_arm_1k.jpg"
+   ],
+   "1.0": [
+    "models/props/metal_office_desk/textures/metal_office_desk_diff_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_nor_gl_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_arm_1k.jpg"
+   ],
+   "2.0": [
+    "models/props/metal_office_desk/textures/metal_office_desk_diff_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_nor_gl_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_arm_1k.jpg"
+   ],
+   "3.0": [
+    "models/props/metal_office_desk/textures/metal_office_desk_diff_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_nor_gl_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_arm_1k.jpg"
+   ],
+   "4.0": [
+    "models/props/metal_office_desk/textures/metal_office_desk_diff_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_nor_gl_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_arm_1k.jpg"
+   ],
+   "5.0": [
+    "models/props/metal_office_desk/textures/metal_office_desk_diff_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_nor_gl_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_arm_1k.jpg"
+   ],
+   "6.0": [
+    "models/props/metal_office_desk/textures/metal_office_desk_diff_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_nor_gl_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_arm_1k.jpg"
+   ],
+   "7.0": [
+    "models/props/metal_office_desk/textures/metal_office_desk_diff_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_nor_gl_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_arm_1k.jpg"
+   ],
+   "8.0": [
+    "models/props/metal_office_desk/textures/metal_office_desk_diff_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_nor_gl_1k.jpg",
+    "models/props/metal_office_desk/textures/metal_office_desk_arm_1k.jpg"
+   ]
+  }
+ }
+}

@@ -1,46 +1,27 @@
-# @web-shooter/root
+# papshooter
 
-![Logo](https://raw.githubusercontent.com/henry/web-shooter/refs/heads/main/asset/logo.svg)
+A fast shooter in the browser on one big cargo ship in the misty North Sea. WebGPU, built on [papit](https://github.com/onkelhoy/papit).
 
-## Introduction
+**Play: https://onkelhoy.github.io/papshooter/** (needs a browser with WebGPU: Safari 26+, Chrome, Edge)
 
-[Provide a brief description of your project. Explain what it does and what makes it unique or valuable. Mention the key features and any important technologies used.]
+## Packages
 
-## Getting Started
+| package | what |
+| --- | --- |
+| `packages/game` | the game: player, guns, HUD, sound, the page |
+| `packages/world/ship` | the ship: hull, holds, house, containers, lamps |
+| `packages/render/renderer` | drawing: light, mist, sea, surfaces |
+| `packages/gameplay/*` | mover, weapons, sharks |
 
-### Prerequisites
+## Commands
 
-- [List any prerequisites needed to run your project, like Node.js, npm, etc.]
-- [Include any other requirements, like a specific browser or environment.]
+```bash
+npm install
+npm run build
+npm start --workspace=@web-shooter/game   # dev server
+npm run pages                             # the site, into docs/
+```
 
-### Installation
+`packages/game/views/bench` measures how long a frame takes. The site goes online on every push to `main`.
 
-1. Clone the repo:
-2. Install NPM packages:
-
-## Usage
-
-[Provide instructions on how to use your project. This could include steps to run it, how to navigate the interface, or examples of its functionality.]
-
-## Important Commands
-
-- `npm run showcase`: builds a site with every package into `showcase/`. It deploys on push to `main` once Settings → Pages → Source is "GitHub Actions".
-- `command1`: [Explain what this command does.]
-- `command2`: [Explain what this command does.]
-- [Include as many commands as necessary, providing clear explanations for each.]
-
-## Contributing
-
-[If you're open to contributions, explain how others can contribute to your project. Provide any guidelines or rules for contributing.]
-
-## License
-
-[Specify the type of license under which your project is released, if applicable.]
-
-## Contact
-
-[Provide your contact information or the contact information of the project maintainer.]
-
----
-
-[Feel free to include any additional sections that are relevant to your project, such as 'Acknowledgements', 'Credits', 'Known Issues', etc.]
+Where models, sounds and textures come from: [CREDITS](packages/game/asset/CREDITS.md).
