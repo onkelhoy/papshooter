@@ -101,7 +101,7 @@ export class Wildlife {
     }
 
     /** A bullet from `from`, stopped after `reach` metres. The first animal in its way, and how far. */
-    cast(from: Point3, direction: Point3, reach: number): { t: number; hit: () => void } | null {
+    cast(from: Point3, direction: Point3, reach: number): { t: number; hit: (gun: string) => void } | null {
         let best: { t: number; hit: () => void } | null = null;
         const test = (x: number, y: number, z: number, radius: number, hit: (at: Point3) => void) => {
             const d = [x - from[0], y - from[1], z - from[2]], t = d[0] * direction[0] + d[1] * direction[1] + d[2] * direction[2];

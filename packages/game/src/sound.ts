@@ -30,6 +30,9 @@ export class Sound {
         for (const bed of [...Object.keys(LOOPS), "under", "swell"]) this.bed(bed, "ambience");
     }
 
+    /** 0..1 */
+    set volume(value: number) { this.mixer.master.volume = value; }
+
     private bed(id: string, bus: string) {
         if (this.mixer.has(id)) this.beds.set(id, this.mixer.play(id, { bus, loop: true, volume: 0 }));
     }

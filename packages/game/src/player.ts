@@ -7,7 +7,7 @@ import { Gun, GUNS } from "@web-shooter/weapons";
 
 import type { Assets } from "./assets";
 import type { Controls } from "./controls";
-import type { Drops } from "./drops";
+import type { Drop, Drops } from "./drops";
 import type { Effects } from "./effects";
 import type { Hud } from "./hud";
 import type { Sound } from "./sound";
@@ -23,6 +23,8 @@ const BITE = 34;
 /** Holding G longer than this throws. */
 const THROW_AFTER = .22;
 const RANGE = 220;
+/** Seconds nobody can hurt you after you start again, until you shoot. */
+const SAFE = 2;
 
 export type World = { ship: Ship; solids: Solids; stage: Stage; assets: Assets; effects: Effects; drops: Drops; sound: Sound; hud: Hud; controls: Controls; camera: Camera };
 
@@ -32,6 +34,19 @@ export class Player {
     health = 100;
     /** the wildlife needs the player for its bites, so it comes in later */
     wildlife!: Wildlife;
+
+    /** The others, when there are any: the first one in a shot's way. */
+    foes?: (from: Point3, direction: Point3, reach: number) => { t: number; hit: (gun: string) => void } | null;
+    onshot?: (gun: string, ends: Point3[]) => void;
+    ondied?: (by: string | null, gun: string | null, head: boolean) => void;
+    ondrop?: (drop: Drop) => void;
+    ontake?: (drop: Drop) => void;
+    /** picks a place to start again */
+    places?: () => number;
+    /** walks quietly, however far the stick is */
+    soft = false;
+    /** there's something to pick up or press here */
+    canUse = false;
 
     private readonly guns: (Gun | null)[] = SLOTS.map(() => null);
     private readonly view: Viewmodel;
@@ -49,6 +64,7 @@ export class Player {
     private gripped: Shark | null = null;
     private holdingG = -1;
     private blown = 0;
+    private safe = 0;
 
     constructor(private readonly world: World) {
         const { ship, solids, stage, controls } = world;
@@ -61,6 +77,9 @@ export class Player {
 
     get eye(): Point3 { return [this.mover.feet.x, this.eyeY, this.mover.feet.z]; }
     get gun() { return this.guns[this.slot]; }
+    get lying() { return this.dead > 0; }
+    get holding() { return this.gun ? SLOTS[this.slot] : null; }
+    get ahead() { return this.direction(); }
     get swimming() { return this.mover.mode === "swim"; }
     /** What the sharks can get at. */
     get prey() {
@@ -68,13 +87,14 @@ export class Player {
         return { position: feet, reachable: !this.dead && (mode === "swim" || (mode === "ladder" && feet.y < -.3)) };
     }
 
-    spawn(index = Math.floor(Math.random() * this.world.ship.spawns.length)) {
+    spawn(index = this.places?.() ?? Math.floor(Math.random() * this.world.ship.spawns.length)) {
         const { at, yaw } = this.world.ship.spawns[index], { controls } = this.world;
         this.mover.place(at);
         controls.yaw = yaw;
         controls.pitch = 0;
         this.health = 100;
         this.dead = this.hurt = 0;
+        this.safe = SAFE;
         this.gripped = null;
         this.eyeY = this.mover.eye;
         this.guns.fill(null);
@@ -82,6 +102,9 @@ export class Player {
         this.slot = -1;
         this.select(0);
     }
+
+    /** Not on the ship: the hands are out of sight. */
+    away() { this.view.instance.visible = false; }
 
     make(id: string) {
         const gun = new Gun(id);
@@ -110,6 +133,7 @@ export class Player {
     }
 
     private key(code: string, down: boolean) {
+        if (code === "Tab") this.world.hud.board(down);
         if (this.dead) return;
         if (code === "KeyG")
         {
@@ -133,7 +157,8 @@ export class Player {
         const at: Point3 = [eye[0] + x * room, eye[1] - .15 + y * room, eye[2] + z * room], power = thrown ? 10.5 : 1.2;
         gun.cancel();
         gun.oncue = undefined;
-        drops.add(gun, assets.guns[SLOTS[this.slot]], at, [x * power + velocity.x, y * power + (thrown ? 1.5 : 0), z * power + velocity.z], controls.yaw + (thrown ? 0 : 1.2), thrown ? [-7, 3, 2] : [0, 0, 2.4]);
+        const drop = drops.add(gun, assets.guns[SLOTS[this.slot]], at, [x * power + velocity.x, y * power + (thrown ? 1.5 : 0), z * power + velocity.z], controls.yaw + (thrown ? 0 : 1.2), thrown ? [-7, 3, 2] : [0, 0, 2.4]);
+        this.ondrop?.(drop);
         sound.play("whoosh", { volume: thrown ? .6 : .2 });
 
         this.guns[this.slot] = null;
@@ -149,6 +174,7 @@ export class Player {
         if (!drop) return;
         const { id } = drop.asset, slot = SLOTS.indexOf(id);
         drops.take(drop);
+        this.ontake?.(drop);
         const { rounds } = drop.gun;
         const gun = this.make(id);
         // a second one gives you the fuller magazine
@@ -184,23 +210,26 @@ export class Player {
         const { effects, solids, controls, stage } = this.world, { eye, mover } = this, id = SLOTS[this.slot];
         const moving = mover.grounded ? mover.speed / 6.5 : 1.4, steady = mover.crouching && mover.grounded ? .6 : 1;
         const [yaw, pitch] = gun.scatter(moving, steady), { pellets = 1, pelletSpread = 0 } = gun.caliber;
-        const muzzle = this.view.point("muzzle");
+        const muzzle = this.view.point("muzzle"), ends: Point3[] = [];
+        this.safe = 0;
 
         for (let i = 0; i < pellets; i++)
         {
             const angle = Math.random() * Math.PI * 2, off = Math.sqrt(Math.random()) * pelletSpread;
             const direction = this.direction(yaw + Math.cos(angle) * off, pitch + Math.sin(angle) * off);
             const wall = solids.cast(eye, direction, RANGE), sea = this.sea(eye, direction, wall?.t ?? RANGE);
-            const animal = this.wildlife.cast(eye, direction, wall?.t ?? RANGE);
+            const man = this.foes?.(eye, direction, wall?.t ?? RANGE) ?? null, animal = man ?? this.wildlife.cast(eye, direction, wall?.t ?? RANGE);
             stage.nudge(eye, direction, wall?.t ?? RANGE);
             const t = animal?.t ?? sea ?? wall?.t ?? RANGE;
             const end: Point3 = [eye[0] + direction[0] * t, eye[1] + direction[1] * t, eye[2] + direction[2] * t];
             if (sea !== null && (!animal || sea < animal.t)) effects.splash([eye[0] + direction[0] * sea, eye[1] + direction[1] * sea, eye[2] + direction[2] * sea], .3);
-            if (animal) animal.hit();
+            ends.push(end);
+            if (animal) animal.hit(id);
             else if (sea === null && wall) effects.hit(wall);
             if (i < 3) effects.tracer(muzzle, end);
         }
 
+        this.onshot?.(id, ends);
         const { kick, climb, side } = gun.recoil();
         this.punch[0] += kick; this.punch[1] += side * .6;
         controls.pitch = Math.min(1.54, controls.pitch + climb);
@@ -235,12 +264,26 @@ export class Player {
         this.mover.velocity.y = -5;
         sound.play("bite", { volume: 1 });
         effects.blood([this.mover.feet.x, this.mover.feet.y + .8, this.mover.feet.z], 16);
-        if (this.health <= 0) this.die();
+        if (this.health <= 0) this.die(null, null, false);
     }
 
-    private die() {
+    /** Someone shot you. */
+    hit(damage: number, by: string, gun: string, head: boolean) {
+        if (this.dead || this.safe > 0) return;
+        const { sound } = this.world;
+        this.health -= damage;
+        this.hurt = Math.min(1, this.hurt + damage / 60);
+        this.punch[0] += damage * .0008;
+        sound.play("body", { volume: .8, rate: 1.1 });
+        if (this.health <= 0) this.die(by, gun, head);
+    }
+
+    private die(by: string | null, gun: string | null, head: boolean) {
         this.health = 0;
+        // whoever comes by can have it
+        if (this.gun) this.letGo(false);
         this.dead = .001;
+        this.ondied?.(by, gun, head);
         this.view.hold(null);
         this.world.sound.play("thud", { volume: .6 });
     }
@@ -249,12 +292,13 @@ export class Player {
 
     update(dt: number) {
         const { controls, camera, sound, effects, hud, drops, stage } = this.world, { mover, punch } = this;
-        const lying = this.dead > 0;
+        const { lying } = this, [right, forward] = controls.move;
+        this.safe -= dt;
         mover.setting.run = this.gun ? RUN[SLOTS[this.slot]] : EMPTY_HANDS;
-        const aiming = controls.buttons[2] && !!this.gun;
+        const aiming = controls.aiming = controls.buttons[2] && !!this.gun;
         mover.update(dt, {
-            forward: lying ? 0 : controls.axis("KeyS", "KeyW"), right: lying ? 0 : controls.axis("KeyA", "KeyD"), yaw: controls.yaw, pitch: controls.pitch,
-            jump: !lying && controls.down("Space"), crouch: controls.down("ControlLeft", "KeyC"), walk: controls.down("ShiftLeft", "ShiftRight") || aiming,
+            forward: lying ? 0 : forward, right: lying ? 0 : right, yaw: controls.yaw, pitch: controls.pitch,
+            jump: !lying && controls.down("Space"), crouch: controls.down("ControlLeft", "KeyC"), walk: this.soft || controls.down("ShiftLeft", "ShiftRight") || aiming,
         });
 
         // the jaws have you
@@ -266,7 +310,7 @@ export class Player {
 
         this.blown -= dt;
         // the sun runs while you hold T
-        stage.hours = controls.down("KeyT") ? 1.6 : 24 / 900;
+        stage.hours = !this.foes && controls.down("KeyT") ? 1.6 : 24 / 900;
         this.steps(dt);
         this.hands(dt, lying);
 
@@ -297,12 +341,14 @@ export class Player {
         this.hurt = Math.max(0, this.hurt - dt * .7);
 
         const drop = lying || this.swimming ? null : drops.near(eye, this.direction());
+        this.canUse = this.atHorn || !!drop;
+        const key = controls.touch ? "" : "F  ";
         hud.show({
             health: this.health, gun: gun?.spec.name ?? null, rounds: gun?.rounds ?? 0, magazine: gun?.spec.magazine ?? 0, reloading: (gun?.reloading ?? 0) > 0,
             slots: SLOTS.map((id, i) => ({ name: this.guns[i] ? GUNS[id].name : null, active: i === this.slot })),
             gap: 3 + (gun ? gun.spread(mover.grounded ? mover.speed / 6.5 : 1.4, mover.crouching ? .6 : 1) * 420 : 0) + punch[0] * 60,
             hour: stage.hour,
-            prompt: this.atHorn ? "F  sound the horn" : drop ? `F  take the ${drop.gun.spec.name}` : this.swimming && !lying ? "Swim to a yellow ladder" : "",
+            prompt: this.atHorn ? `${key}sound the horn` : drop ? `${key}take the ${drop.gun.spec.name}` : this.swimming && !lying ? "Swim to a yellow ladder" : "",
             aimed: (gun?.aimed ?? 0) > .5 || mover.mode !== "walk", hurt: Math.max(this.hurt, lying ? 1 : 0), under, dead: lying,
         });
         if (this.dead > 3.4) this.spawn();

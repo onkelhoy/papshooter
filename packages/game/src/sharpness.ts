@@ -1,5 +1,5 @@
-/** Pixels to start with at most: more than this nobody sees, and it only costs. Phones are small. */
-const MOST = matchMedia("(pointer: coarse)").matches ? 1.5e6 : 4.2e6;
+/** Pixels at most: more than this nobody sees, and it only costs. Phones are small. */
+const MOST = { low: 1e6, medium: 2.1e6, high: 4.2e6 }, PHONE = .5;
 const LOW = .5, STEP = .86, SMOOTH = 1 / 54;
 
 /**
@@ -10,6 +10,7 @@ export class Sharpness {
     /** the sharpest it gets on this screen */
     private top = 1;
     private scale = 1;
+    private most = MOST.high;
     private time = 0;
     private frames = 0;
     private good = 0;
@@ -19,13 +20,18 @@ export class Sharpness {
 
     constructor(private readonly canvas: HTMLElement) {
         canvas.style.transformOrigin = "0 0";
-        this.fit();
         addEventListener("resize", () => this.fit());
+    }
+
+    set quality(value: keyof typeof MOST) {
+        this.most = MOST[value] * (matchMedia("(pointer: coarse)").matches ? PHONE : 1);
+        this.scale = this.top;
+        this.fit();
     }
 
     private fit() {
         const pixels = innerWidth * innerHeight * devicePixelRatio ** 2, before = this.top;
-        this.top = Math.min(1, Math.sqrt(MOST / pixels));
+        this.top = Math.min(1, Math.sqrt(this.most / pixels));
         this.set(Math.min(this.top, this.scale / before * this.top));
     }
 

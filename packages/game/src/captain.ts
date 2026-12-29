@@ -4,16 +4,20 @@ import type { Point3 } from "@web-shooter/mover";
 import { Instance, loadSkinned, Model, type Stage } from "@web-shooter/renderer";
 import { ball, skin, tube, type Spawn } from "@web-shooter/ship";
 
+import { bound, dress, joined } from "./figure";
+
 const LINES = ["Welcome aboard. Wipe your boots.", "Yellow ladders. Remember them, if you go over the side.", "Mind the gas lines down there.", "Forty years at sea and I still don't swim here.", "Steady as she goes."];
 const NAVY = "#1c2740", TROUSERS = "#15181d", GOLD = "#d0a640", WHITE = "#e8eaec", BEARD = "#c9c6bf", SKIN = "#c08f6e";
 const WALK = 1.15;
+/** His helmet comes off. */
+const uniform = (bone: string) => bone === "head" ? null : /thigh|shin/.test(bone) ? TROUSERS : /foot|toe/.test(bone) ? "#0e0f11" : NAVY;
 
 type Look = { gltf: GLTF; model: Model };
 
 /** The sailor from polywar in the captain's clothes: his helmet comes off, the cap and the beard go on. */
 export async function loadCaptain(): Promise<Look> {
     const { gltf, models } = await loadSkinned("/models/sailor.glb"), joints = gltf.skins[0].joints.map(index => gltf.nodes[index].name ?? "");
-    const parts = [...models.map(({ mesh }, i) => dress(mesh, joints, i === 0)), hat(joints.indexOf("head")), ...(["L", "R"] as const).map(side => cuff(joints.indexOf(`forearm.${side}`), side === "L" ? 1 : -1))];
+    const parts = [...models.map(({ mesh }, i) => dress(mesh, joints, i === 0 ? uniform : () => SKIN)), hat(joints.indexOf("head")), ...(["L", "R"] as const).map(side => cuff(joints.indexOf(`forearm.${side}`), side === "L" ? 1 : -1))];
     return { gltf, model: new Model(joined(parts)) };
 }
 
@@ -24,45 +28,6 @@ function cuff(joint: number, side: number): Mesh {
     b.add(tube(NAVY, at(.66), at(.775), .049, .045, 24));
     for (let i = 0; i < 4; i++) b.add(tube(GOLD, at(.694 + i * .018), at(.703 + i * .018), .0495, .0495, 24));
     return bound(b.build(), joint);
-}
-
-/** Everything of a mesh moves with one joint. */
-function bound(mesh: Mesh, joint: number): Mesh {
-    const count = mesh.positions.length / 3, joints = new Uint16Array(count * 4), weights = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) { joints[i * 4] = joint; weights[i * 4] = 1; }
-    return { ...mesh, joints, weights } as Mesh;
-}
-
-/** Rounds off the flat sides: corners at the same place share one normal. */
-function rounded(positions: Float32Array, normals: Float32Array) {
-    const sums = new Map<string, number[]>(), key = (i: number) => [0, 1, 2].map(k => Math.round(positions[i + k] * 500)).join();
-    for (let i = 0; i < positions.length; i += 3) { const sum = sums.get(key(i)) ?? [0, 0, 0]; for (let k = 0; k < 3; k++) sum[k] += normals[i + k]; sums.set(key(i), sum); }
-    for (let i = 0; i < positions.length; i += 3) { const sum = sums.get(key(i))!, size = Math.hypot(...sum) || 1; for (let k = 0; k < 3; k++) normals[i + k] = sum[k] / size; }
-}
-
-/** Repaints by body part, and leaves the triangles of the helmet out. */
-function dress(mesh: Mesh, joints: string[], cloth: boolean): Mesh {
-    const { positions, normals, joints: bones, weights, indices } = mesh, keep: number[] = [], count = indices?.length ?? positions.length / 3;
-    const bone = (v: number) => { let best = 0; for (let k = 1; k < 4; k++) if (weights![v * 4 + k] > weights![v * 4 + best]) best = k; return joints[bones![v * 4 + best]]; };
-    for (let i = 0; i < count; i += 3)
-    {
-        const corners = [0, 1, 2].map(k => indices ? indices[i + k] : i + k);
-        if (cloth && corners.every(v => bone(v) === "head")) continue;
-        keep.push(...corners);
-    }
-    const out = { positions: new Float32Array(keep.length * 3), normals: new Float32Array(keep.length * 3), colors: new Float32Array(keep.length * 4), joints: new Uint16Array(keep.length * 4), weights: new Float32Array(keep.length * 4) };
-    keep.forEach((v, i) => {
-        out.positions.set(positions.subarray(v * 3, v * 3 + 3), i * 3);
-        out.normals.set(normals.subarray(v * 3, v * 3 + 3), i * 3);
-        out.joints.set(bones!.subarray(v * 4, v * 4 + 4), i * 4);
-        out.weights.set(weights!.subarray(v * 4, v * 4 + 4), i * 4);
-        const name = bone(v);
-        let colour = SKIN;
-        if (cloth) colour = /thigh|shin/.test(name) ? TROUSERS : /foot|toe/.test(name) ? "#0e0f11" : NAVY;
-        out.colors.set(rgb(colour), i * 4);
-    });
-    rounded(out.positions, out.normals);
-    return out as unknown as Mesh;
 }
 
 /** Cap, badge, beard and buttons in bind space, all fixed to one bone. */
@@ -77,16 +42,6 @@ function hat(head: number): Mesh {
     b.add(tube("#3a2417", [.03, 1.558, .118], [.05, 1.545, .175], .006, .006, 8)).add(tube("#3a2417", [.05, 1.545, .175], [.05, 1.578, .18], .013, .015, 12));
     return bound(b.build(), head);
 }
-
-function joined(parts: Mesh[]): Mesh {
-    const all = (key: "positions" | "normals" | "colors" | "weights") => { const out = new Float32Array(parts.reduce((sum, part) => sum + part[key]!.length, 0)); let at = 0; for (const part of parts) { out.set(part[key]!, at); at += part[key]!.length; } return out; };
-    const joints = new Uint16Array(parts.reduce((sum, part) => sum + part.joints!.length, 0));
-    let at = 0;
-    for (const part of parts) { joints.set(part.joints!, at); at += part.joints!.length; }
-    return { positions: all("positions"), normals: all("normals"), colors: all("colors"), weights: all("weights"), joints } as unknown as Mesh;
-}
-
-const rgb = (colour: string) => { const value = parseInt(colour.slice(1), 16); return [(value >> 16) / 255, (value >> 8 & 255) / 255, (value & 255) / 255, 1]; };
 
 /** Keeps watch on the bridge: from the wheel to the radar to the charts, and has a word for who comes by. */
 export class Captain {

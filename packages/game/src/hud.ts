@@ -20,6 +20,8 @@ export type HudState = {
     dead: boolean;
 };
 
+export type Scores = { left: number; over: boolean; limit: number; list: { name: string; kills: number; deaths: number; me: boolean; team: 0 | 1 | null }[]; teams: [number, number] | null };
+
 const HTML = /* html */ `
 <div class="under"></div><div class="hurt"></div><div class="dead"></div>
 <div class="cross"><i></i><i></i><i></i><i></i></div>
@@ -27,21 +29,8 @@ const HTML = /* html */ `
 <div class="health"><b></b><span><i></i></span></div>
 <div class="slots"></div>
 <div class="ammo"><b></b><small></small><em></em></div>
-<section class="start">
-    <h1>Pap Shooter</h1>
-    <p>Click to play</p>
-    <dl>
-        <dt>W A S D</dt><dd>run, hold Shift to walk quietly</dd>
-        <dt>Space, Ctrl</dt><dd>jump, crouch</dd>
-        <dt>Mouse</dt><dd>left shoots, right aims</dd>
-        <dt>1 2 3, Q</dt><dd>guns, the last one</dd>
-        <dt>R</dt><dd>reload</dd>
-        <dt>F</dt><dd>pick up</dd>
-        <dt>G</dt><dd>tap to put the gun down, hold to throw it</dd>
-        <dt>T</dt><dd>hold to let the day go by</dd>
-        <dt>Overboard?</dt><dd>swim to a yellow ladder. Fast.</dd>
-    </dl>
-</section>`;
+<p class="who"></p><div class="feed" aria-live="polite"></div><div class="tally" hidden><b></b><span></span><b></b></div>
+<table class="board" hidden></table>`;
 
 /** The page on top of the canvas. Only touches the DOM when something changed. */
 export class Hud {
@@ -50,6 +39,8 @@ export class Hud {
     private readonly last = new Map<string, string | number | boolean>();
 
     private quiet = 0;
+    private scores: Scores | null = null;
+    private asked = false;
 
     constructor(parent: HTMLElement) {
         const host = document.createElement("div");
@@ -79,7 +70,57 @@ export class Hud {
         this.quiet = window.setTimeout(() => part.classList.remove("on"), 5200);
     }
 
-    playing(on: boolean) { this.set("playing", on, () => { this.part(".start").hidden = on; }); }
+    /** Nothing on the screen while the menu is there. */
+    playing(on: boolean) { this.set("playing", on, () => { (this.root.host as HTMLElement).hidden = !on; }); }
+
+    /** Who you're looking at. */
+    who(name: string) { this.set("who", name, () => { this.part(".who").textContent = name; }); }
+
+    /** You hit someone. */
+    mark() {
+        const cross = this.part(".cross");
+        cross.classList.remove("hit");
+        void cross.offsetWidth;
+        cross.classList.add("hit");
+    }
+
+    killed({ killer, victim, gun, head, mine }: { killer: string | null; victim: string; gun: string | null; head: boolean; mine: boolean }) {
+        const line = document.createElement("p"), feed = this.part(".feed");
+        line.textContent = killer ? `${killer}  ${gun ?? "gun"}${head ? ", head" : ""}  ${victim}` : `${victim} went to the sharks`;
+        line.classList.toggle("mine", mine);
+        feed.append(line);
+        while (feed.children.length > 5) feed.firstChild!.remove();
+        setTimeout(() => line.remove(), 7000);
+    }
+
+    /** The round, null when you're alone. */
+    score(score: Scores | null) {
+        this.scores = score;
+        this.part(".tally").hidden = !score;
+        if (score)
+        {
+            const { teams, list, left } = score, me = list.find(({ me }) => me), best = list.find(({ me }) => !me);
+            const [first, clock, second] = this.part(".tally").children, seconds = Math.ceil(left);
+            first.textContent = String(teams ? teams[0] : me?.kills ?? 0);
+            second.textContent = String(teams ? teams[1] : best?.kills ?? 0);
+            clock.textContent = score.over ? `next in ${seconds}` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+            this.part(".tally").classList.toggle("teams", !!teams);
+        }
+        this.table();
+    }
+
+    board(on: boolean) { this.asked = on; this.table(); }
+
+    private table() {
+        const { scores, asked } = this, board = this.part(".board");
+        board.hidden = !scores || !(asked || scores.over);
+        if (board.hidden || !scores) return;
+        const row = (cells: (string | number)[], kind: string, head = false) => { const tr = document.createElement("tr"); tr.className = kind; tr.append(...cells.map(text => { const cell = document.createElement(head ? "th" : "td"); cell.textContent = String(text); return cell; })); return tr; };
+        const { teams, list, limit, over } = scores, won = teams ? teams[0] === teams[1] ? "Draw" : teams[0] > teams[1] ? "Red wins" : "Blue wins" : `${list[0]?.name ?? "Nobody"} wins`;
+        const caption = document.createElement("caption");
+        caption.textContent = over ? won : `First to ${limit}`;
+        board.replaceChildren(caption, row(["", "Kills", "Deaths"], "", true), ...[...list].sort((a, b) => (a.team ?? 0) - (b.team ?? 0)).map(({ name, kills, deaths, me, team }) => row([name, kills, deaths], `${me ? "me" : ""} ${team === null ? "" : team ? "blue" : "red"}`)));
+    }
 
     show(state: HudState) {
         const { health, gun, rounds, magazine, reloading, slots, prompt, aimed, under, dead } = state;

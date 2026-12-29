@@ -60,6 +60,12 @@ export class Effects {
         for (let i = 0; i < amount; i++) this.stage.particles.emit({ at, velocity: [spread(1.2), spread(.7), spread(1.2)], colour: [.34, .04, .05], size: .15, grow: .55, life: 1.6 + Math.random(), alpha: .6, drag: 1.6 });
     }
 
+    /** A bullet went in: a small spray behind it, you still see who you shoot at. */
+    wound(at: ArrayLike<number>, direction: Point3) {
+        for (let i = 0; i < 5; i++) this.stage.particles.emit({ kind: "drop", at, velocity: [direction[0] * 2 + spread(1.1), direction[1] * 2 + 1 + spread(.8), direction[2] * 2 + spread(1.1)], colour: [.36, .04, .05], size: .018, life: .45, gravity: 9, alpha: .9 });
+        this.stage.particles.emit({ at, colour: [.36, .05, .06], size: .05, grow: .35, life: .3, alpha: .4, drag: 2 });
+    }
+
     muzzle(at: Point3, direction: Point3, big: boolean) {
         const { particles, flash } = this.stage;
         flash.at = at;

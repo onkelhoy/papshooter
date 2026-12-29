@@ -16,6 +16,9 @@ try
     const game = await start("canvas"), { player, parts: { stage, controls } } = game, { engine } = game, layer = engine.layers.main;
     if (game.sharpness && !query.has("adapt")) game.sharpness.update = () => { };
     window.game = game;
+    // on board, no menu
+    game.aboard = game.menu.hidden = true;
+    player.spawn(0);
     await wait(1500);
 
     // on animation frames, as the player gets it

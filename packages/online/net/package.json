@@ -1,0 +1,74 @@
+{
+  "name": "@web-shooter/net",
+  "description": "A game with friends: the code, who is there, their moves and the score.",
+  "keywords": [
+    "papit",
+    "game",
+    "typescript",
+    "net"
+  ],
+  "version": "0.0.1",
+  "scripts": {
+    "build": "npx @papit/build -- --error --ancestors",
+    "watch": "tsc -w",
+    "start": "npx @papit/server --info --live",
+    "preversion": "papit-version",
+    "postversion": "papit-version",
+    "component": "npm create @papit -- --component"
+  },
+  "main": "./lib/bundle.js",
+  "types": "./lib/bundle.d.ts",
+  "type": "module",
+  "files": [
+    "asset/",
+    "lib/"
+  ],
+  "exports": {
+    ".": {
+      "import": "./lib/bundle.js",
+      "types": "./lib/bundle.d.ts"
+    }
+  },
+  "author": "henry",
+  "private": true,
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/onkelhoy/papshooter/tree/main/packages/online/net",
+  "bugs": {
+    "url": "https://github.com/onkelhoy/papshooter/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/onkelhoy/papshooter.git",
+    "directory": "packages/online/net"
+  },
+  "sideEffects": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@papit/game-network": "*",
+    "@papit/webrtc": "*"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "browserslist": [
+    "defaults",
+    "not IE 11",
+    "not dead"
+  ],
+  "papit": {
+    "publish": true,
+    "type": "game",
+    "main": "net",
+    "components": {
+      "room": {
+        "className": "Room"
+      }
+    }
+  }
+}

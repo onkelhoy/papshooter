@@ -9,9 +9,11 @@ import type { Effects } from "./effects";
 import type { Sound } from "./sound";
 
 type Point = [number, number, number];
-export type Drop = { gun: Gun; asset: GunAsset; body: RigidBody; instance: Instance; wet: number; quiet: number; /** the map puts it back here */ home: Point | null };
+export type Drop = { /** the same for everyone in the game */ id: string; yaw: number; age: number; gun: Gun; asset: GunAsset; body: RigidBody; instance: Instance; wet: number; quiet: number; /** the map puts it back here */ home: Point | null };
 
 const BACK_AFTER = 20;
+/** Thrown guns are gone after this, else the deck fills up. */
+const LIES_FOR = 60;
 
 /** Guns that lie around or fly through the air, as `@papit/rigidbody` boxes. Only the solids near a moving one are in the world. */
 export class Drops {
@@ -22,7 +24,7 @@ export class Drops {
 
     constructor(private readonly solids: Solids, private readonly stage: Stage, private readonly effects: Effects, private readonly sound: Sound) { }
 
-    add(gun: Gun, asset: GunAsset, at: Point, velocity: Point, yaw: number, spin: Point, home: Point | null = null) {
+    add(gun: Gun, asset: GunAsset, at: Point, velocity: Point, yaw: number, spin: Point, home: Point | null = null, id = "") {
         const [w, h, d] = asset.size;
         const body = new RigidBody({
             shape: new Box(Math.max(w, .06), h * .8, d * .95), mass: 3, position: { x: at[0], y: at[1], z: at[2] }, velocity: { x: velocity[0], y: velocity[1], z: velocity[2] },
@@ -31,7 +33,7 @@ export class Drops {
         // thrown on its side, that's how it comes to rest
         body.rotation.setAxisAngle(0, 1, 0, yaw);
         const instance = new Instance(asset.models);
-        const drop: Drop = { gun, asset, body, instance, wet: 0, quiet: 0, home };
+        const drop: Drop = { id: home ? `map ${home}` : id, yaw, age: 0, gun, asset, body, instance, wet: 0, quiet: 0, home };
         this.world.add(body);
         this.list.push(drop);
         this.stage.things.push(instance);
@@ -68,6 +70,8 @@ export class Drops {
             const { asset, home } = entry.drop;
             this.add(fresh(asset.id), asset, home!, [0, 0, 0], 1, [0, 0, 1], home);
         }
+
+        for (const drop of [...this.list]) if (!drop.home && (drop.age += dt) > LIES_FOR) this.take(drop);
 
         const awake = this.list.filter(({ body }) => !body.sleeping);
         if (awake.length)

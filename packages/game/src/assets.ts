@@ -4,6 +4,7 @@ import { ball, of, tube, type PropModel } from "@web-shooter/ship";
 import { GUNS } from "@web-shooter/weapons";
 
 import { loadCaptain } from "./captain";
+import { loadSoldier, type SoldierAsset } from "./soldier";
 
 type Point = [number, number, number];
 
@@ -18,21 +19,22 @@ const POINTS: Record<string, GunPoints> = {
 
 export type GunAsset = { id: string; models: Model[]; hands: Model; points: GunPoints; size: Point; middle: Point };
 export type SharkAsset = { models: Model[]; rig: Rig; swim: GLTFAnimation };
-export type Assets = { guns: Record<string, GunAsset>; shark: SharkAsset; gull: { body: Model; wing: Model }; props: Record<PropModel, Model[]>; captain: Awaited<ReturnType<typeof loadCaptain>> };
+export type Assets = { guns: Record<string, GunAsset>; shark: SharkAsset; gull: { body: Model; wing: Model }; props: Record<PropModel, Model[]>; captain: Awaited<ReturnType<typeof loadCaptain>>; soldier: SoldierAsset };
 
 /** Everything that comes from a file, or is built once. */
 export async function loadAssets(): Promise<Assets> {
     const guns: Record<string, GunAsset> = {};
-    const [shark, props, captain] = await Promise.all([
+    const [shark, props, captain, soldier] = await Promise.all([
         loadSkinned("/models/shark.glb"),
         loadProps(),
         loadCaptain(),
+        loadSoldier(),
         ...Object.keys(GUNS).map(async id => {
             const models = await loadStill(`/models/${id}.glb`, name => name === "round"), points = POINTS[id];
             guns[id] = { id, models, points, hands: hands(points, GUNS[id].kind === "pistol"), ...extent(models) };
         }),
     ]);
-    return { guns, shark: { models: shark.models, rig: rig(shark.gltf), swim: shark.gltf.animations[0] }, gull: gull(), props, captain };
+    return { guns, shark: { models: shark.models, rig: rig(shark.gltf), swim: shark.gltf.animations[0] }, gull: gull(), props, captain, soldier };
 }
 
 /** The scanned things, `props.json` says which file and pictures belong to each. */
