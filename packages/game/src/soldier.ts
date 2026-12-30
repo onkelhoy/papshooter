@@ -5,7 +5,7 @@ import type { Pose } from "@web-shooter/net";
 import { Instance, loadSkinned, Model, type Stage } from "@web-shooter/renderer";
 
 import type { GunAsset } from "./assets";
-import { dress, joined } from "./figure";
+import { dress, joined, layDown } from "./figure";
 
 /** Seconds behind the others: there's always a next pose to move towards. */
 const BEHIND = .11;
@@ -120,6 +120,7 @@ export class Soldier {
         sample(animation, pose.dead ? this.clock : (this.clock % length + length) % length, rig, !pose.dead);
         rig.armature.update();
         out.set(rig.update());
+        if (pose.dead) layDown(out, rig, joints, this.clock);
 
         // from the ribs up they look where they aim
         if (!pose.dead)
@@ -199,14 +200,17 @@ export class Soldier {
     /** A bullet against the body, a pillar with a ball on top. */
     cast(from: ArrayLike<number>, direction: ArrayLike<number>, reach: number): { t: number; head: boolean; legs: boolean } | null {
         if (!this.alive) return null;
-        const { at, height } = this, swims = this.pose!.swimming, head: Point3 = [at[0], at[1] + height - .14, at[2]];
-        const hit = ball(from, direction, head, .16);
-        const dx = from[0] - at[0], dz = from[2] - at[2], a = direction[0] ** 2 + direction[2] ** 2, b = dx * direction[0] + dz * direction[2], c = dx * dx + dz * dz - (swims ? .4 : .27) ** 2, inside = b * b - a * c;
-        const t = a > 1e-6 && inside > 0 ? (-b - Math.sqrt(inside)) / a : -1, y = from[1] + direction[1] * t;
-        const body = t > 0 && y > at[1] && y < at[1] + height - .27 ? t : null;
-        if (hit !== null && hit < reach && (body === null || hit < body)) return { t: hit, head: true, legs: false };
-        return body !== null && body < reach ? { t: body, head: false, legs: y < at[1] + height * .42 } : null;
+        return castBody(from, direction, reach, this.at, this.height, this.pose!.swimming ? .4 : .27);
     }
+}
+
+export function castBody(from: ArrayLike<number>, direction: ArrayLike<number>, reach: number, at: Point3, height: number, radius: number): { t: number; head: boolean; legs: boolean } | null {
+    const hit = ball(from, direction, [at[0], at[1] + height - .14, at[2]], .16);
+    const dx = from[0] - at[0], dz = from[2] - at[2], a = direction[0] ** 2 + direction[2] ** 2, b = dx * direction[0] + dz * direction[2], c = dx * dx + dz * dz - radius ** 2, inside = b * b - a * c;
+    const t = a > 1e-6 && inside > 0 ? (-b - Math.sqrt(inside)) / a : -1, y = from[1] + direction[1] * t;
+    const body = t > 0 && y > at[1] && y < at[1] + height - .27 ? t : null;
+    if (hit !== null && hit < reach && (body === null || hit < body)) return { t: hit, head: true, legs: false };
+    return body !== null && body < reach ? { t: body, head: false, legs: y < at[1] + height * .42 } : null;
 }
 
 const minus = (a: Point3, b: Point3): Point3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

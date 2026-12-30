@@ -1,11 +1,11 @@
-import type { Death, Mode, Round, Score } from "./types";
+import type { Death, Mode, Round, Score, Size } from "./types";
 
 export const ROUND_SECONDS = 600;
 const PAUSE_SECONDS = 14;
 /** Kills that end a round: your own, or your team's. */
 export const LIMIT: Record<Mode, number> = { free: 20, teams: 40 };
 
-export const newRound = (mode: Mode, hour: number, number = 1, scores: Score[] = []): Round => ({ number, mode, left: ROUND_SECONDS, over: false, hour, scores: scores.map(score => ({ ...score, kills: 0, deaths: 0 })) });
+export const newRound = (mode: Mode, hour: number, size: Size, number = 1, scores: Score[] = []): Round => ({ number, mode, size, left: ROUND_SECONDS, over: false, hour, scores: scores.map(score => ({ ...score, kills: 0, deaths: 0 })) });
 
 export const teamKills = (round: Round, team: number) => round.scores.reduce((sum, score) => sum + (score.team === team ? score.kills : 0), 0);
 
@@ -33,7 +33,7 @@ export function count(round: Round, victim: string, { by }: Death) {
 export function pass(round: Round, seconds: number): Round {
     round.left = Math.max(0, round.left - seconds);
     if (round.left > 0) return round;
-    if (round.over) return newRound(round.mode, round.hour, round.number + 1, round.scores);
+    if (round.over) return newRound(round.mode, round.hour, round.size, round.number + 1, round.scores);
     round.over = true;
     round.left = PAUSE_SECONDS;
     return round;

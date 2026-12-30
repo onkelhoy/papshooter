@@ -27,7 +27,7 @@ export class Sound {
         const loaded = await Promise.allSettled(files.map(([id, url]) => mixer.load(id, url)));
         loaded.forEach((result, i) => { if (result.status === "rejected") console.warn(`sound ${files[i][0]} is missing`, result.reason); });
 
-        for (const bed of [...Object.keys(LOOPS), "under", "swell"]) this.bed(bed, "ambience");
+        for (const bed of [...Object.keys(LOOPS), "under", "swell", "engine-deep"]) this.bed(bed, "ambience");
     }
 
     /** 0..1 */
@@ -42,6 +42,11 @@ export class Sound {
         const voice = this.beds.get(id);
         if (voice && Math.abs(voice.target - volume) > .015) voice.fadeTo(volume, { seconds, curve: "linear" });
     }
+
+    /** The machine itself, down in the engine room. */
+    start(id: string, at: Point, near: number) { this.machine = this.at(id, at, { volume: .3, near, rate: 1 }, true); }
+    engine(volume: number) { if (this.machine && Math.abs(this.machine.target - volume) > .015) this.machine.fadeTo(volume, { seconds: .8, curve: "linear" }); }
+    private machine: Voice | null = null;
 
     /** In your own ears. */
     play(id: string, { volume = 1, rate = 1 }: Heard = {}, bus = "sfx") {

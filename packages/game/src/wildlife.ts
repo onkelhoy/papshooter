@@ -1,7 +1,7 @@
 import type { Point3 } from "@web-shooter/mover";
 import { Instance, type Stage } from "@web-shooter/renderer";
 import { Shark, Sharks } from "@web-shooter/sharks";
-import { BEAM, keepOut, STERN } from "@web-shooter/ship";
+import { BEAM, keepOut, type Ship } from "@web-shooter/ship";
 
 import { poseShark, type Assets } from "./assets";
 import type { Effects } from "./effects";
@@ -19,9 +19,10 @@ export class Wildlife {
     private readonly bodies: Instance[];
     private readonly gulls: Gull[] = [];
     private readonly wakes: number[] = [];
+    private readonly route: [number, number] = [BEAM + 9, 0];
 
     constructor(private readonly stage: Stage, private readonly assets: Assets, private readonly effects: Effects, private readonly sound: Sound, onbite: (shark: Shark) => void) {
-        this.sharks = new Sharks({ count: SHARKS, water: (x, z) => stage.water(x, z), keepOut, route: [BEAM + 9, STERN + 14], onbite });
+        this.sharks = new Sharks({ count: SHARKS, water: (x, z) => stage.water(x, z), keepOut, route: this.route, onbite });
         this.bodies = this.sharks.list.map(() => {
             const instance = new Instance(assets.shark.models);
             instance.joints = new Float32Array(assets.shark.rig.matrices.length);
@@ -58,6 +59,9 @@ export class Wildlife {
         });
         for (const gull of this.gulls) this.fly(gull, dt);
     }
+
+    /** Sharks go round the whole ship, however long it is. */
+    round({ bow, stern }: Ship) { this.route[1] = Math.max(-bow, stern) + 12; }
 
     private fly(gull: Gull, dt: number) {
         const { at, body, wings } = gull, time = this.stage.time;

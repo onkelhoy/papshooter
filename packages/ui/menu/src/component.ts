@@ -3,7 +3,7 @@ import "@papit/button";
 import "@papit/input";
 
 import { encodeQr } from "./qr";
-import { loadSettings, saveSettings, type Graphics, type Settings } from "./settings";
+import { loadSettings, saveSettings, type Graphics, type Settings, type Size } from "./settings";
 import sheet from "./style.css" with { type: "css" };
 
 /** The game you're in with others, as the menu shows it. */
@@ -11,6 +11,7 @@ export type RoomView = {
     code: string;
     link: string;
     teams: boolean;
+    size: Size;
     /** may pick the kind of game */
     host: boolean;
     players: { id: string; name: string; team: 0 | 1; me: boolean }[];
@@ -18,6 +19,7 @@ export type RoomView = {
 export type Screen = "main" | "solo" | "room" | "settings";
 
 const QUIET_ZONE = 4;
+const SHIPS: Record<Size, [label: string, about: string]> = { s: ["Small", "107 m, on deck only. Best for two to four."], m: ["Medium", "121 m, a shorter hold and engine room."], l: ["Large", "150 m, the whole ship."] };
 const KEYS = [["W A S D", "run, hold Shift to walk quietly"], ["Space, Ctrl", "jump, crouch"], ["Mouse", "left shoots, right aims"], ["1 2 3, Q", "guns, the last one"], ["R, F", "reload, pick up"], ["G", "tap to put the gun down, hold to throw it"], ["Tab", "the score"], ["Overboard?", "swim to a yellow ladder. Fast."]];
 const TOUCH = [["Left thumb", "move, a small push walks quietly"], ["Drag anywhere", "look round, on the trigger too"], ["Overboard?", "swim to a yellow ladder. Fast."]];
 
@@ -30,6 +32,7 @@ const TOUCH = [["Left thumb", "move, a small push walks quietly"], ["Drag anywhe
  * @fires create @fires leave @fires arrange - move the touch buttons
  * @fires join - `CustomEvent<string>` the code
  * @fires mode - `CustomEvent<"free" | "teams">` @fires team - `CustomEvent<0 | 1>`
+ * @fires size - `CustomEvent<"s" | "m" | "l">` how long the ship is
  * @fires settings - `CustomEvent<Settings>`
  */
 export class Menu extends CustomElement {
@@ -66,6 +69,11 @@ export class Menu extends CustomElement {
     @bind private handleArrange() { this.say("arrange"); }
     @bind private handleFree() { this.say("mode", "free"); }
     @bind private handleTeams() { this.say("mode", "teams"); }
+    @bind private handleSize(event: Event) {
+        const size = (event.currentTarget as HTMLElement).dataset.value as Size;
+        this.change({ size });
+        this.say("size", size);
+    }
     @bind private handleRed() { this.say("team", 0); }
     @bind private handleBlue() { this.say("team", 1); }
     @bind private handleSettings() { this.previous = this.screen; this.screen = "settings"; }
@@ -120,9 +128,15 @@ export class Menu extends CustomElement {
         `;
     }
 
+    private ship(size: Size) {
+        const option = (value: Size) => html`<button type="button" data-value="${value}" aria-pressed="${String(size === value)}" @click="${this.handleSize}">${SHIPS[value][0]}</button>`;
+        return html`<div class="ship"><div class="choice" role="group" aria-label="Size of the ship">${option("s")}${option("m")}${option("l")}</div><p>${SHIPS[size][1]}</p></div>`;
+    }
+
     private get solo() {
         return html`
             <h1>Pap Shooter</h1>
+            ${this.ship(this.settings.size)}
             <pap-button size="large" @click="${this.handleGo}">${this.aboard ? "Carry on" : "Go on board"}</pap-button>
             <div class="row">
                 <pap-button variant="outline" @click="${this.handleSettings}">Settings</pap-button>
@@ -152,7 +166,8 @@ export class Menu extends CustomElement {
                 <div class="choice" role="group" aria-label="Kind of game">
                     <button type="button" aria-pressed="${String(!room.teams)}" @click="${this.handleFree}">Free for all</button>
                     <button type="button" aria-pressed="${String(room.teams)}" @click="${this.handleTeams}">Teams</button>
-                </div>` : html`<p>${room.teams ? "Red against blue, 40 kills" : "Free for all, 20 kills"}</p>`}
+                </div>
+                ${this.ship(room.size)}` : html`<p>${room.teams ? "Red against blue, 40 kills" : "Free for all, 20 kills"}. ${SHIPS[room.size][0]} ship.</p>`}
             ${room.teams ? html`
                 <div class="teams">
                     <section class="red"><h2>Red</h2>${this.crew(0)}${mine === 1 ? html`<pap-button size="small" variant="outline" @click="${this.handleRed}">Join red</pap-button>` : ""}</section>

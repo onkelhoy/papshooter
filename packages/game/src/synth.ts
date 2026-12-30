@@ -51,6 +51,21 @@ export function makeSounds(context: BaseAudioContext): Record<string, AudioBuffe
         return make(seconds, (t, n) => a(n) * decay(t, 5 / seconds) * Math.min(1, t * 60) + b(n) * 6 * decay(t, 9 / seconds) + sin(70 - t * 30, t) * decay(t, 9) * .5);
     };
 
+    /** Steel under strain: a few low tones that aren't in tune, bending while they swell. */
+    const groan = (seconds: number, base: number, bend: number) => {
+        const soft = low(.09), rough = low(.02), turns = [0, 0, 0, 0];
+        return make(seconds, (t, n) => {
+            const at = t / seconds, body = Math.sin(at * Math.PI) ** 2 * (.7 + .3 * sin(.9, t)), hertz = base * (1 + bend * Math.sin(at * Math.PI * .9));
+            const tone = [1, 1.52, 2.31, 3.17].reduce((sum, ratio, i) => sum + Math.sin(turns[i] += hertz * ratio / 32000 * Math.PI * 2) * [1, .55, .3, .12][i], 0);
+            return soft(tone * (.75 + rough(n) * 5)) * body;
+        });
+    };
+    /** Bronze, struck by the sea. */
+    const bell = () => {
+        const edge = low(.5);
+        return make(4.5, (t, n) => [[.5, .5, .9], [1, 1, 1.1], [1.19, .6, 1.5], [1.5, .3, 2.1], [2.01, .5, 2.4], [2.74, .22, 4], [3.76, .12, 6]].reduce((sum, [ratio, loud, speed]) => sum + sin(560 * ratio, t) * loud * decay(t, speed), 0) * Math.min(1, t * 400) + edge(n) * decay(t, 90) * .3);
+    };
+    const thump = low(.03), deep = low(.02), dull = low(.05);
     const under = low(.018), under2 = low(.03), hum = low(.12), crunch = low(.3), horn = low(.05), sea = low(.022), knock = low(.1);
     return {
         "steam": whistle(2850, 1.5),
@@ -70,6 +85,16 @@ export function makeSounds(context: BaseAudioContext): Record<string, AudioBuffe
             const beat = Math.pow(.5 + .5 * sin(7, t), 3);
             return hum(sin(28, t) + sin(56, t) * .7 + sin(84.5, t) * .4 + n * beat * 1.6 + (beat > .9 ? sin(310, t) * .3 : 0));
         }, true),
+        // the big diesel through the plates: slow heavy strokes, more felt than heard
+        "engine-deep": make(4, (t, n) => {
+            const at = t * 2.5 % 1, stroke = decay(at, 7) + .55 * decay((at + .5) % 1, 9);
+            return thump(sin(41, t) * stroke * 2 + sin(62, t) * stroke + n * stroke * 1.4) + deep(sin(31, t) * .5 + n * .8) * .8
+                // what small speakers can still play of it
+                + (sin(93, t) * .3 + sin(124, t) * .24 + sin(186, t) * .14) * (.25 + stroke * .6);
+        }, true),
+        "groan-1": groan(5.5, 92, .22), "groan-2": groan(7, 74, -.16), "groan-3": groan(4, 112, .3),
+        "knock": make(2.4, (t, n) => dull(n) * decay(t, 22) * 4 + (sin(86, t) + sin(131, t) * .5 + sin(203, t) * .2) * decay(t, 3.2) * Math.min(1, t * 200)),
+        "bell": bell(),
         // another ship, far off in the mist
         "horn": make(5, t => horn((t * 73.4 % 1) + (t * 110.3 % 1) * .7 - .85) * Math.min(1, t * 2.5) * Math.min(1, (5 - t) * .55)),
         "thud": make(.25, (t, n) => knock(n) * decay(t, 30) * 5 + sin(130 - t * 200, t) * decay(t, 24)),

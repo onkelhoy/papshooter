@@ -12,7 +12,7 @@ export const BRIGHTEST = 6;
  * the first texture (as a square root, that keeps the dark parts fine) and where most of it comes from in the
  * second, with how much of it swings on a cord in alpha. A lamp only lights its own room. Outside are the lamps for the night.
  */
-export function lampLight(device: GPUDevice, lamps: readonly Lamp[]) {
+export function lampLight(device: GPUDevice, lamps: readonly Lamp[], into?: readonly GPUTexture[]) {
     const [w, h, d] = SKY_SIZE.map(size => size * FINE), count = w * h * d, sum = new Float32Array(count * 3), way = new Float32Array(count * 3);
     const swings = new Float32Array(count);
     for (const { at: top, colour, radius, cord = 0 } of lamps)
@@ -42,7 +42,7 @@ export function lampLight(device: GPUDevice, lamps: readonly Lamp[]) {
         }
     }
     return [lights, ways].map((data, i) => {
-        const texture = device.createTexture({ label: i ? "lamp ways" : "lamp light", dimension: "3d", size: [w, h, d], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+        const texture = into?.[i] ?? device.createTexture({ label: i ? "lamp ways" : "lamp light", dimension: "3d", size: [w, h, d], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
         device.queue.writeTexture({ texture }, data, { bytesPerRow: w * 4, rowsPerImage: h }, [w, h, d]);
         return texture;
     });

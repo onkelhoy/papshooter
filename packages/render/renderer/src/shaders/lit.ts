@@ -240,8 +240,11 @@ fn letter(sheet: i32, at: vec2f, corner: vec2f, size: vec2f, dx: vec2f, dy: vec2
     if (kind == ${id("hull")} && abs(q.x) > 2)
     {
         let s = sign(q.x);
-        var ink = letter(1, vec2f(.5 - (q.z + 14) * s / 31, .5 - (q.y - 5) / 7.2 * .87), vec2f(0), vec2f(1, .5), vec2f(-dx.z * s / 31, -dx.y / 8.3), vec2f(-dy.z * s / 31, -dy.y / 8.3));
-        ink = max(ink, letter(1, vec2f(.5 - (q.z + 60) * s / 13, .5 - (q.y - 7.7) / 1.62), vec2f(0, .5), vec2f(1, .125), vec2f(-dx.z * s / 13, -dx.y / 1.62), vec2f(-dy.z * s / 13, -dy.y / 1.62)));
+        // both names stay on the straight part and on the bow
+        let middle = 14 - max(frame.swing.z - 14.4, 0) * 1.2;
+        let front = 60 - frame.swing.z;
+        var ink = letter(1, vec2f(.5 - (q.z + middle) * s / 31, .5 - (q.y - 5) / 7.2 * .87), vec2f(0), vec2f(1, .5), vec2f(-dx.z * s / 31, -dx.y / 8.3), vec2f(-dy.z * s / 31, -dy.y / 8.3));
+        ink = max(ink, letter(1, vec2f(.5 - (q.z + front) * s / 13, .5 - (q.y - 7.7) / 1.62), vec2f(0, .5), vec2f(1, .125), vec2f(-dx.z * s / 13, -dx.y / 1.62), vec2f(-dy.z * s / 13, -dy.y / 1.62)));
         colour = mix(colour, vec3f(.72) * (.85 + spots.g * .2), ink * .92);
         // plates welded together
         let seam = min(abs(fract(q.z / 7.5) - .5) * 7.5, abs(fract(q.y / 2.3) - .5) * 2.3);
@@ -250,7 +253,7 @@ fn letter(sheet: i32, at: vec2f, corner: vec2f, size: vec2f, dx: vec2f, dy: vec2
         // weed and scum where the water comes and goes
         colour = mix(colour, vec3f(.05, .065, .04), smoothstep(1.3, -.2, q.y + (spots.r - .5) * 1.6) * .55);
     }
-    if (kind == ${id("hull")} && q.z > ${(STERN - .02).toFixed(2)})
+    if (kind == ${id("hull")} && q.z > ${(STERN - .02).toFixed(2)} - frame.swing.w)
     {
         colour = mix(colour, vec3f(.72), letter(1, vec2f(.5 + q.x / 16, .5 - (q.y - 6.2) / 2), vec2f(0, .625), vec2f(1, .125), vec2f(dx.x / 16, -dx.y / 2), vec2f(dy.x / 16, -dy.y / 2)));
     }

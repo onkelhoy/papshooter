@@ -4,7 +4,7 @@ import type { Channel } from "@papit/webrtc";
 import { APP, cleanCode, linkTo, longCode, newCode, signalUrl, TIMING, VERSION } from "./config";
 import { packPose, readPose } from "./pose";
 import { count, enter, newRound, pass } from "./rounds";
-import type { Death, Hit, Mode, Pose, Round, Shot, Thrown } from "./types";
+import type { Death, Hit, Mode, Mutiny, Pose, Round, Shot, Size, Thrown } from "./types";
 
 /** What's sent all the time may get lost, the next one is on its way already. */
 const MEDIA = { channels: { pose: { ordered: false, maxRetransmits: 0 } } };
@@ -21,22 +21,25 @@ export type RoomEvents = {
     died: { id: string; death: Death };
     threw: { id: string; thrown: Thrown };
     took: { id: string; drop: string };
+    /** someone shot the captain */
+    captain: Mutiny & { id: string };
     left: string;
     /** what it's doing, to show while you wait. "" when it's fine */
     status: string;
     end: EndReason;
 };
+const SIZES: readonly Size[] = ["s", "m", "l"];
 type Handler<T> = (detail: T) => void;
 
 /**
  * A game with friends, peer to peer. Everyone says where they are, what they shoot and when they die. The host
  * only keeps the clock and the score, and the next in line goes on with those when the host drops.
  *
- * - to everyone: `shot`, `died`, `threw`, `took` and poses · to who was hit: `hit`
+ * - to everyone: `shot`, `died`, `threw`, `took`, `captain` and poses · to who was hit: `hit`
  * - guest → host: `team` · host → everyone: `round`
  */
 export class Room {
-    round: Round = newRound("free", 10);
+    round: Round = newRound("free", 10, "l");
     private game: Game | null = null;
     private readonly network: GameNetwork;
     private channel: Channel | null = null;
@@ -72,14 +75,14 @@ export class Room {
 
     // ------------------------------------------------------------------ getting in
 
-    async create(mode: Mode, hour: number, code = newCode()): Promise<void> {
+    async create(mode: Mode, hour: number, size: Size, code = newCode()): Promise<void> {
         this.emit("status", this.waiting);
         // nobody has a fresh code, no need to look for it long
         this.network.config.timing.unknownFor = 0;
         const game = await this.network.createGame({ code: longCode(code), name: `${this.name}'s game`, ownership: "shared", max: MOST_PLAYERS, media: MEDIA });
         // someone else has it: another one
-        if (!game.isHost) { game.leave(); return this.create(mode, hour); }
-        this.round = newRound(mode, hour);
+        if (!game.isHost) { game.leave(); return this.create(mode, hour, size); }
+        this.round = newRound(mode, hour, size);
         this.enter(game);
     }
 
@@ -112,12 +115,13 @@ export class Room {
         this.listen();
 
         const from = <T>(type: string, handler: (data: T, id: string) => void) => game.onMessage(type, (data, id) => { if (data && typeof data === "object") handler(data as T, id); });
-        from<Round>("round", (round, id) => { if (id === game.host && !this.isHost && Array.isArray(round.scores)) this.show(round); });
+        from<Round>("round", (round, id) => { if (id === game.host && !this.isHost && Array.isArray(round.scores) && SIZES.includes(round.size)) this.show(round); });
         from<Shot>("shot", (shot, id) => { if (Array.isArray(shot.ends) && shot.ends.every(isPoint) && this.guns.includes(shot.gun)) this.emit("shot", { id, shot: { gun: shot.gun, ends: shot.ends.slice(0, 9) } }); });
         from<Hit>("hit", (hit, id) => { if (hit.damage > 0) this.emit("hit", { id, hit: { ...hit, damage: Math.min(200, hit.damage) } }); });
         from<Death>("died", (death, id) => this.fell(id, death));
         from<Thrown>("threw", (thrown, id) => { if (this.guns.includes(thrown.gun) && isPoint(thrown.at) && isPoint(thrown.velocity) && isPoint(thrown.spin)) this.emit("threw", { id, thrown }); });
         from<{ drop: string }>("took", ({ drop }, id) => this.emit("took", { id, drop: String(drop) }));
+        from<Mutiny>("captain", ({ gun, head }, id) => { if (this.guns.includes(gun)) this.emit("captain", { id, gun, head: !!head }); });
         from<{ team: number }>("team", ({ team }, id) => this.change(id, team === 1 ? 1 : 0));
         from<{ data: number[] }>("pose", ({ data }, id) => { if (Array.isArray(data)) this.posed(id, new Float32Array(data).buffer); });
 
@@ -182,9 +186,15 @@ export class Room {
     }
 
     /** Host only: a fresh round of the other kind. */
-    setMode(mode: Mode) {
-        if (!this.isHost || mode === this.round.mode) return;
-        this.round = newRound(mode, this.round.hour, this.round.number + 1, this.round.scores);
+    setMode(mode: Mode) { this.restart(mode, this.round.size); }
+
+    /** Host only: a fresh round on a longer or shorter ship. */
+    setSize(size: Size) { this.restart(this.round.mode, size); }
+
+    private restart(mode: Mode, size: Size) {
+        const { round } = this;
+        if (!this.isHost || (mode === round.mode && size === round.size)) return;
+        this.round = newRound(mode, round.hour, size, round.number + 1, round.scores);
         this.tell();
     }
 
@@ -218,6 +228,7 @@ export class Room {
     hit(id: string, hit: Hit) { this.game?.send(id, "hit", hit); }
     threw(thrown: Thrown) { this.game?.broadcast("threw", thrown); }
     took(drop: string) { this.game?.broadcast("took", { drop }); }
+    captain(mutiny: Mutiny) { this.game?.broadcast("captain", mutiny); }
     died(death: Death) { this.game?.broadcast("died", death); this.fell(this.me, death); }
 
     pose(pose: Pose) {

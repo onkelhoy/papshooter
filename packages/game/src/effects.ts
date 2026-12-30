@@ -16,6 +16,7 @@ export class Effects {
     private readonly leaks: Leak[] = [];
     private smoke = 0;
     private wisp = 0;
+    private steam = 0;
 
     constructor(private readonly stage: Stage, private readonly ship: Ship, private readonly sound: Sound) { }
 
@@ -125,8 +126,18 @@ export class Effects {
         this.smoke -= dt;
         if (this.smoke < 0)
         {
-            this.smoke = .22;
-            particles.emit({ at: this.ship.funnel, velocity: [1.2 + spread(.3), 2.4, 4.2 + spread(.3)], colour: [.42, .44, .46], size: .8, grow: .95, life: 9, alpha: .34, drag: .12, ease: .4 });
+            this.smoke = .16;
+            // heavy and dark, with a cough of black now and then
+            const cough = Math.sin(this.stage.time * .37) > .75, grey = cough ? .13 : .22 + Math.random() * .08, [x, y, z] = this.ship.funnel;
+            particles.emit({ at: [x + spread(.8), y, z + spread(1)], velocity: [1.2 + spread(.35), 2.6 + Math.random() * .8, 4.2 + spread(.4)], colour: [grey, grey * 1.02, grey * 1.05], size: .85, grow: 1.05, life: 12, alpha: cough ? .55 : .42, drag: .1, ease: .4 });
+        }
+        // warm air out of the ventilators
+        this.steam -= dt;
+        if (this.steam < 0 && this.ship.vents.length)
+        {
+            this.steam = .14;
+            const [x, y, z] = this.ship.vents[Math.floor(Math.random() * this.ship.vents.length)];
+            particles.emit({ at: [x + spread(.15), y, z + spread(.1)], velocity: [.35 + spread(.15), .7 + Math.random() * .4, .8 + spread(.2)], colour: [.84, .87, .88], size: .22, grow: .42, life: 3.2, alpha: .2, drag: .3, ease: .5 });
         }
         // low banks rolling over the water
         this.wisp -= dt;

@@ -1,4 +1,4 @@
-import { BEAM, BOW, BRIDGE, DECK, QUARTER, RAKE, ROOMS, SHOULDER, STERN, WALL } from "@web-shooter/ship";
+import { AFT_OF, BEAM, BOW, BRIDGE, DECK, FORE_OF, QUARTER, RAKE, ROOMS, SHOULDER, STERN, WALL } from "@web-shooter/ship";
 
 import { LAYERED } from "../noise";
 import { SKY_FROM, SKY_SIZE } from "../occlusion";
@@ -30,7 +30,7 @@ struct Frame {
     cloud: vec4f,    // w: metres the ship has sailed
     dome: vec4f,     // light from the whole sky
     lens: vec4f,     // two numbers of the projection, then the size of the screen in pixels
-    swing: vec4f,    // how far lamps on a cord hang aside, x / z
+    swing: vec4f,    // how far lamps on a cord hang aside, x / z, then metres cut out of the ship fore and aft
     lights: array<Light, ${LIGHTS}>,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -63,9 +63,11 @@ fn noise(p: vec3f) -> f32 {
 /** Three layers of it. */
 fn fbm(p: vec3f) -> f32 { return textureSampleLevel(noiseCube, repeat, p / ${f(LAYERED)}, 0).g; }
 
+/** Where something is on the plan of the long ship: plan in the ship package. */
+fn plan(z: f32) -> f32 { return z - select(0, frame.swing.z, z < ${f(FORE_OF)}) + select(0, frame.swing.w, z > ${f(AFT_OF)}); }
 /** Half the hull's width, the same as hullWidth in the ship package. */
 fn hullWidth(z0: f32, y: f32) -> f32 {
-    var z = z0;
+    var z = plan(z0);
     if (z < ${f(SHOULDER)}) { z -= (${f(DECK)} - max(y, 0)) * ${f(RAKE)} * (${f(SHOULDER)} - z) / ${f(SHOULDER - BOW)}; }
     if (z <= ${f(BOW)} || z > ${f(STERN)}) { return 0; }
     if (z < ${f(SHOULDER)}) { return ${f(BEAM)} * (1 - pow((${f(SHOULDER)} - z) / ${f(SHOULDER - BOW)}, 2.1)); }
@@ -74,8 +76,9 @@ fn hullWidth(z0: f32, y: f32) -> f32 {
 }
 
 /** Which room a point is in, 0 is outside: roomAt in the ship package. */
-fn room(p: vec3f) -> f32 {
-${ROOMS.map(({ min, max }, i) => `    if (all(p > ${v3(min)}) && all(p < ${v3(max)})) { return ${i < 2 ? `select(${i + 1}.0, 0.0, abs(p.x) > hullWidth(p.z, p.y) - ${f(WALL - .1)})` : `${i + 1}.0`}; }`).join("\n")}
+fn room(at: vec3f) -> f32 {
+    let p = vec3f(at.xy, plan(at.z));
+${ROOMS.map(({ min, max }, i) => `    if (all(p > ${v3(min)}) && all(p < ${v3(max)})) { return ${i < 2 ? `select(${i + 1}.0, 0.0, abs(p.x) > hullWidth(at.z, p.y) - ${f(WALL - .1)})` : `${i + 1}.0`}; }`).join("\n")}
     return 0;
 }
 
@@ -118,8 +121,11 @@ fn mistColour(p: vec3f, here: f32) -> vec3f {
         let down = normalize(p - frame.eye.xyz).y;
         return mix(vec3f(.05, .11, .13), vec3f(.24, .38, .41), smoothstep(-.7, .8, down)) * (.25 + .75 * frame.zenith.w);
     }
-    let toward = max(dot(normalize(p - frame.eye.xyz), frame.sun.xyz), 0);
-    return mix(frame.mist.rgb + frame.sunlight.rgb * .05 * five(toward), vec3f(.2, .21, .21), f32(here > 0) * .8);
+    let ray = p - frame.eye.xyz;
+    let toward = max(dot(normalize(ray), frame.sun.xyz), 0);
+    // pale close by, darker the further you look: that's what makes it deep
+    let depth = mix(vec3f(1), HORIZON, smoothstep(25, 150, length(ray)));
+    return mix(frame.mist.rgb * depth + frame.sunlight.rgb * .05 * five(toward), vec3f(.2, .21, .21), f32(here > 0) * .8);
 }
 fn inMist(colour: vec3f, p: vec3f, here: f32) -> vec3f { return mix(colour, mistColour(p, here), mistAt(p, here)); }
 
@@ -195,7 +201,9 @@ fn skyColour(ray: vec3f) -> vec3f {
     let lit = mix(mix(frame.zenith.rgb, frame.cloud.rgb, .5), frame.cloud.rgb, smoothstep(.42, .8, body + noise(high * 2.1 + 9) * .12));
     let sun = max(dot(ray, frame.sun.xyz), 0);
     var colour = mix(blue, lit, cloud * .85) + frame.sunlight.rgb * (.11 * pow(sun, 18) + .17 * pow(sun, 240) + .5 * smoothstep(.9994, .9997, sun) * (1 - cloud * .7));
-    return mix(frame.mist.rgb + frame.sunlight.rgb * .05 * five(sun), colour, smoothstep(.0, .5, up));
+    // a dark band where sea and sky meet, a pale bank of mist over it
+    let band = mix(HORIZON, vec3f(1), smoothstep(.0, .3, up));
+    return mix(frame.mist.rgb * band + frame.sunlight.rgb * .05 * five(sun), colour, smoothstep(.02, .5, up));
 }
 
 fn linear(c: vec3f) -> vec3f { return pow(c, vec3f(2.2)); }
@@ -204,5 +212,7 @@ fn develop(c: vec3f) -> vec3f {
     let x = c * .82;
     return pow(clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), vec3f(0), vec3f(1)), vec3f(1 / 2.2));
 }
+/** How dark the mist is at the horizon. */
+const HORIZON = vec3f(.58, .655, .72);
 const STACKS = ${f(BRIDGE - 2.6)};
 `;

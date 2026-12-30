@@ -84,9 +84,9 @@ export class Hud {
         cross.classList.add("hit");
     }
 
-    killed({ killer, victim, gun, head, mine }: { killer: string | null; victim: string; gun: string | null; head: boolean; mine: boolean }) {
+    killed({ killer, victim, gun, head, mine, fell }: { killer: string | null; victim: string; gun: string | null; head: boolean; mine: boolean; fell?: boolean }) {
         const line = document.createElement("p"), feed = this.part(".feed");
-        line.textContent = killer ? `${killer}  ${gun ?? "gun"}${head ? ", head" : ""}  ${victim}` : `${victim} went to the sharks`;
+        line.textContent = killer ? `${killer}  ${gun ?? "gun"}${head ? ", head" : ""}  ${victim}` : `${victim} ${fell ? "fell" : "went to the sharks"}`;
         line.classList.toggle("mine", mine);
         feed.append(line);
         while (feed.children.length > 5) feed.firstChild!.remove();

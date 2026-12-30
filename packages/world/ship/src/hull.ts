@@ -26,7 +26,37 @@ export const BRIDGE = DECK + 18.2;
 /** m/s she makes, the sea goes by toward +z. */
 export const SPEED = 1.5;
 
-/** Half the width of the hull at `z` and height `y`, 0 off its ends. The renderer has the same function in WGSL. */
+/** Three lengths of the same ship. */
+export type Size = "s" | "m" | "l";
+export const SIZES: readonly Size[] = ["s", "m", "l"];
+/** Metres cut out before and behind the house, whole bays of 14.4. The rest of the plan is the long ship. */
+const CUTS: Record<Size, { fore: number; aft: number }> = { l: { fore: 0, aft: 0 }, m: { fore: 14.4, aft: 14.4 }, s: { fore: 28.8, aft: 14.4 } };
+/** Where the cuts start, between the stacks on deck and between what stands below. */
+const FROM = { deck: [-42.69, 28.115], below: [-41.3, 17.35] };
+/** On either side of these the hull is straight, whatever is cut. */
+export const FORE_OF = -12, AFT_OF = 17.4;
+
+/** The cut of the ship that was built last, everyone sails on one at a time. */
+export const cut = { fore: 0, aft: 0 };
+export function setSize(size: Size) { Object.assign(cut, CUTS[size]); }
+
+const isBelow = (y: number) => y < DECK - .01;
+/** Where `z` of the plan ends up, what's cut out ends at the seam. */
+export function moved(z: number, y: number) {
+    const [fore, aft] = isBelow(y) ? FROM.below : FROM.deck;
+    if (z < fore) return z + cut.fore;
+    if (z < fore + cut.fore) return fore + cut.fore;
+    return z <= aft ? z : z < aft + cut.aft ? aft : z - cut.aft;
+}
+/** It's not on this ship. */
+export function gone(z: number, y: number) {
+    const [fore, aft] = isBelow(y) ? FROM.below : FROM.deck;
+    return (z > fore && z < fore + cut.fore) || (z > aft && z < aft + cut.aft);
+}
+/** From where something is now back to the plan, for the shape of the hull and the rooms. */
+export const plan = (z: number) => z < FORE_OF ? z - cut.fore : z > AFT_OF ? z + cut.aft : z;
+
+/** Half the width of the hull at `z` of the plan and height `y`, 0 off its ends. The renderer has the same function in WGSL. */
 export function hullWidth(z: number, y = DECK) {
     if (z < SHOULDER) z -= (DECK - Math.max(y, 0)) * RAKE * (SHOULDER - z) / (SHOULDER - BOW);
     if (z <= BOW || z > STERN) return 0;
@@ -37,10 +67,11 @@ export function hullWidth(z: number, y = DECK) {
 
 /** Moves a point in the water out of the hull, `margin` off its side. */
 export function keepOut(point: { x: number; y: number; z: number }, margin: number) {
-    if (point.y < KEEL - margin || point.z < BOW - margin || point.z > STERN + margin) return;
-    const z = Math.max(BOW, Math.min(STERN, point.z)), side = hullWidth(z, point.y) + margin;
+    const bow = BOW + cut.fore, stern = STERN - cut.aft;
+    if (point.y < KEEL - margin || point.z < bow - margin || point.z > stern + margin) return;
+    const z = plan(Math.max(bow, Math.min(stern, point.z))), side = hullWidth(z, point.y) + margin;
     if (Math.abs(point.x) >= side) return;
-    if (point.z > STERN - 2 && STERN + margin - point.z < side - Math.abs(point.x)) point.z = STERN + margin;
+    if (point.z > stern - 2 && stern + margin - point.z < side - Math.abs(point.x)) point.z = stern + margin;
     else point.x = point.x < 0 ? -side : side;
 }
 
@@ -55,10 +86,11 @@ export const ROOMS: Room[] = [
 ];
 
 /** The room a point is in, 1 is the first of `ROOMS`, 0 is outside. */
-export function roomAt(x: number, y: number, z: number) {
+export function roomAt(x: number, y: number, at: number) {
+    const z = plan(at);
     const index = ROOMS.findIndex(({ min, max }) => x > min[0] && x < max[0] && y > min[1] && y < max[1] && z > min[2] && z < max[2]);
     return index >= 0 && index < 2 && Math.abs(x) > hullWidth(z, y) - WALL + .1 ? 0 : index + 1;
 }
 
 /** Inside the hull, where there's no sea however low you are. */
-export const dry = (x: number, z: number) => z > INSIDE[0] && z < INSIDE[1] && Math.abs(x) < hullWidth(z, 0) - WALL + .1;
+export const dry = (x: number, at: number) => { const z = plan(at); return z > INSIDE[0] && z < INSIDE[1] && Math.abs(x) < hullWidth(z, 0) - WALL + .1; };

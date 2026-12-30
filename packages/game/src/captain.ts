@@ -1,12 +1,16 @@
 import { MeshBuilder, rig, sample, type GLTF, type Mesh, type Rig } from "@papit/game-mesh";
-import { Matrix4 } from "@papit/matrix";
 import type { Point3 } from "@web-shooter/mover";
 import { Instance, loadSkinned, Model, type Stage } from "@web-shooter/renderer";
 import { ball, skin, tube, type Spawn } from "@web-shooter/ship";
 
-import { bound, dress, joined } from "./figure";
+import { bound, dress, hangArms, joined, layDown } from "./figure";
+import { castBody } from "./soldier";
 
 const LINES = ["Welcome aboard. Wipe your boots.", "Yellow ladders. Remember them, if you go over the side.", "Mind the gas lines down there.", "Forty years at sea and I still don't swim here.", "Steady as she goes."];
+const HIT_LINES = ["Have you lost your mind?!", "I'm the captain, you fool!", "Not the uniform!"];
+/** Seconds until there's a new one on watch. */
+const RELIEF = 40;
+const TALL = 1.76;
 const NAVY = "#1c2740", TROUSERS = "#15181d", GOLD = "#d0a640", WHITE = "#e8eaec", BEARD = "#c9c6bf", SKIN = "#c08f6e";
 const WALK = 1.15;
 /** His helmet comes off. */
@@ -55,6 +59,12 @@ export class Captain {
     private clock = 0;
     private said = 0;
     private line = 0;
+    private health = 100;
+    /** seconds dead */
+    private dead = 0;
+    private hurt = 0;
+    /** he died, `by` you */
+    onfell?: (gun: string, head: boolean) => void;
 
     constructor(stage: Stage, private readonly look: Look, private readonly places: Spawn[], private readonly say: (text: string) => void) {
         this.rig = rig(look.gltf);
@@ -66,23 +76,39 @@ export class Captain {
         this.yaw = places[0].yaw;
     }
 
-    /** The clips hold a rifle. He has none, so his arms hang down and swing when he walks. */
-    private arms(walking: boolean) {
-        const out = this.body.joints!, chest = this.joints.indexOf("chest"), base = new Matrix4(out.subarray(chest * 16, chest * 16 + 16));
-        const swing = walking ? Math.sin(this.clock / 1.1 * Math.PI * 2) * .42 : Math.sin(this.clock * 1.4) * .02;
-        for (const [side, s] of [["L", 1], ["R", -1]] as const)
-        {
-            // round the shoulder, then the elbow, from the stretched out arms he was made with
-            const upper = new Matrix4(base).translate(s * .17, 1.375, -.03).rotateX(swing * s).rotateZ(s * -1.36).translate(s * -.17, -1.375, .03);
-            const lower = new Matrix4(upper).translate(s * .53, 1.38, -.08).rotateY(s * -.38).translate(s * -.53, -1.38, .08);
-            this.joints.forEach((name, i) => {
-                if (!name.endsWith(`.${side}`) || /thigh|shin|foot|toe|shoulder/.test(name)) return;
-                (name.startsWith("upper_arm") ? upper : lower).toFloat32(out, i * 16);
-            });
-        }
+    get alive() { return !this.dead; }
+    get feet(): Point3 { return [this.at[0], this.at[1] + .07, this.at[2]]; }
+
+    /** A bullet against him. */
+    cast(from: ArrayLike<number>, direction: ArrayLike<number>, reach: number) { return this.dead ? null : castBody(from, direction, reach, this.feet, TALL, .27); }
+
+    shot(damage: number, gun: string, head: boolean) {
+        if (this.dead) return;
+        this.health -= damage;
+        if (this.health <= 0) { this.fall(); this.onfell?.(gun, head); return; }
+        if (!this.hurt) this.say(HIT_LINES[Math.floor(Math.random() * HIT_LINES.length)]);
+        this.hurt = 4;
+        this.said = 8;
+    }
+
+    fall() { if (!this.dead) { this.dead = .001; this.clock = 0; } }
+
+    /** Someone else takes over at the wheel. */
+    private relieve() {
+        const [first] = this.places;
+        this.at.splice(0, 3, ...first.at);
+        this.yaw = first.yaw;
+        this.dead = this.hurt = this.goal = 0;
+        this.health = 100;
+        this.wait = 12;
+        this.said = 3;
+        this.line = 0;
     }
 
     update(dt: number, visitor: ArrayLike<number>) {
+        this.hurt = Math.max(0, this.hurt - dt);
+        if (this.dead && (this.dead += dt) > RELIEF) this.relieve();
+        if (this.dead) return this.lie(dt);
         const { at, places, body, rig } = this, place = places[this.goal], dx = place.at[0] - at[0], dz = place.at[2] - at[2], left = Math.hypot(dx, dz);
         const vx = visitor[0] - at[0], vz = visitor[2] - at[2], close = Math.hypot(vx, vz) < 3.4 && Math.abs(visitor[1] - at[1]) < 3;
         this.said -= dt;
@@ -107,9 +133,22 @@ export class Captain {
         sample(clip, this.clock, rig, true);
         rig.armature.update();
         body.joints!.set(rig.update());
-        this.arms(walking);
+        // the clips hold a rifle, he has none
+        hangArms(body.joints!, this.joints, walking ? Math.sin(this.clock / 1.1 * Math.PI * 2) * .42 : Math.sin(this.clock * 1.4) * .02);
         body.matrix.identity();
         // the model looks along +z
         body.matrix.translate(at[0], at[1] + .07, at[2]).rotateY(this.yaw + Math.PI);
+    }
+
+    /** Falls on his back and stays there. */
+    private lie(dt: number) {
+        const { rig, body, at } = this;
+        this.clock += dt;
+        sample(this.look.gltf.animations.find(({ name }) => name === "death-back")!, this.clock, rig, false);
+        rig.armature.update();
+        body.joints!.set(rig.update());
+        layDown(body.joints!, rig, this.joints, this.clock);
+        body.matrix.identity();
+        body.matrix.translate(at[0], at[1] + .04, at[2]).rotateY(this.yaw + Math.PI);
     }
 }

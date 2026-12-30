@@ -3,6 +3,7 @@ import { Mover, type Point3, type Solids } from "@web-shooter/mover";
 import type { Stage } from "@web-shooter/renderer";
 import type { Shark } from "@web-shooter/sharks";
 import { DECK, dry, roomAt, SPEED, type Ship } from "@web-shooter/ship";
+import { FALL } from "@web-shooter/net";
 import { Gun, GUNS } from "@web-shooter/weapons";
 
 import type { Assets } from "./assets";
@@ -23,10 +24,15 @@ const BITE = 34;
 /** Holding G longer than this throws. */
 const THROW_AFTER = .22;
 const RANGE = 220;
+/** m/s of a landing that starts to hurt (two containers high), and that kills (seven of them). */
+const HARD = 14.7, DEADLY = 26;
 /** Seconds nobody can hurt you after you start again, until you shoot. */
 const SAFE = 2;
 
 export type World = { ship: Ship; solids: Solids; stage: Stage; assets: Assets; effects: Effects; drops: Drops; sound: Sound; hud: Hud; controls: Controls; camera: Camera };
+
+/** Something a shot can hit, `t` metres off. */
+export type Target = { t: number; hit: (gun: string) => void };
 
 /** You: body, eyes, guns and health. */
 export class Player {
@@ -36,7 +42,9 @@ export class Player {
     wildlife!: Wildlife;
 
     /** The others, when there are any: the first one in a shot's way. */
-    foes?: (from: Point3, direction: Point3, reach: number) => { t: number; hit: (gun: string) => void } | null;
+    foes?: (from: Point3, direction: Point3, reach: number) => Target | null;
+    /** the captain */
+    crew?: (from: Point3, direction: Point3, reach: number) => Target | null;
     onshot?: (gun: string, ends: Point3[]) => void;
     ondied?: (by: string | null, gun: string | null, head: boolean) => void;
     ondrop?: (drop: Drop) => void;
@@ -218,7 +226,8 @@ export class Player {
             const angle = Math.random() * Math.PI * 2, off = Math.sqrt(Math.random()) * pelletSpread;
             const direction = this.direction(yaw + Math.cos(angle) * off, pitch + Math.sin(angle) * off);
             const wall = solids.cast(eye, direction, RANGE), sea = this.sea(eye, direction, wall?.t ?? RANGE);
-            const man = this.foes?.(eye, direction, wall?.t ?? RANGE) ?? null, animal = man ?? this.wildlife.cast(eye, direction, wall?.t ?? RANGE);
+            // whoever is first in its way
+            const reach = wall?.t ?? RANGE, animal = [this.foes?.(eye, direction, reach), this.crew?.(eye, direction, reach), this.wildlife.cast(eye, direction, reach)].reduce<Target | null>((first, next) => next && next.t < (first?.t ?? Infinity) ? next : first, null);
             stage.nudge(eye, direction, wall?.t ?? RANGE);
             const t = animal?.t ?? sea ?? wall?.t ?? RANGE;
             const end: Point3 = [eye[0] + direction[0] * t, eye[1] + direction[1] * t, eye[2] + direction[2] * t];
@@ -276,6 +285,20 @@ export class Player {
         this.punch[0] += damage * .0008;
         sound.play("body", { volume: .8, rate: 1.1 });
         if (this.health <= 0) this.die(by, gun, head);
+    }
+
+    /** Came down too hard. Water is softer. */
+    private fall(speed: number) {
+        const damage = (speed - HARD) / (DEADLY - HARD) * 100;
+        if (this.dead || damage <= 0) return;
+        const { sound, hud } = this.world;
+        this.health -= damage;
+        this.hurt = Math.min(1, this.hurt + .3 + damage / 60);
+        this.punch[0] -= .05 + damage * .001;
+        sound.play("body", { volume: .8, rate: .75 });
+        if (this.health > 0) return;
+        this.die(null, FALL, false);
+        hud.say("That was too high");
     }
 
     private die(by: string | null, gun: string | null, head: boolean) {
@@ -357,6 +380,7 @@ export class Player {
     private steps(dt: number) {
         const { mover } = this, { sound, effects, stage } = this.world;
         if (mover.landed > 3) { this.dip = Math.min(.16, mover.landed * .012); sound.step(false, true, Math.min(1.6, mover.landed * .15)); }
+        this.fall(mover.landed);
         if (mover.jumped) sound.step(false, false, .6);
         if (mover.splashed) { effects.splash([mover.feet.x, stage.water(mover.feet.x, mover.feet.z), mover.feet.z], Math.min(2, .5 + mover.splashed * .15)); sound.play("splash", { volume: .8 }); }
         const quiet = mover.crouching || mover.speed < 3.8;
@@ -380,6 +404,10 @@ export class Player {
     private listen(under: boolean) {
         const { sound } = this.world, { x, y, z } = this.mover.feet, inside = roomAt(x, y + 1, z) > 0, high = Math.max(0, this.eyeY - DECK - 4);
         const side = Math.max(0, 1 - Math.max(0, 16 - Math.abs(x)) / 4);
+        // the closer to the engine the louder: through the whole hull below, a hum on deck
+        const room = roomAt(x, y + 1, z);
+        sound.level("engine-deep", under ? .1 : room === 2 ? .75 : room === 1 ? .32 : room ? .07 : .04, .8);
+        sound.engine(room === 2 ? 1 : room === 1 ? .7 : .3);
         sound.level("under", under ? .5 : 0, .15);
         sound.level("swell", under || inside ? 0 : this.swimming ? .16 : .1 * side, 1);
         sound.level("wind", under ? 0 : inside ? .015 : .1 + Math.min(.12, high * .008), 1);

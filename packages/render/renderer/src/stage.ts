@@ -1,7 +1,7 @@
 import { createBindGroup, createBuffer, createPipeline, GameObject, loadTexture, type DrawUniforms, type LayerGPU } from "@papit/game-engine";
 import { MESH_LAYOUT, SKINNED_MESH_LAYOUT } from "@papit/game-mesh";
 import { Matrix4 } from "@papit/matrix";
-import { dry, hangingLamp, roomAt, SPEED, type Lamp, type Ship } from "@web-shooter/ship";
+import { cut, dry, hangingLamp, roomAt, SPEED, type Lamp, type Ship } from "@web-shooter/ship";
 
 import { Batch, BATCH_LAYOUT } from "./batch";
 import { daylight } from "./daylight";
@@ -24,6 +24,9 @@ const HAND_DEPTH = .08;
 
 type Gpu = {
     device: GPUDevice;
+    /** light that changes with the ship: of the sky, and of its lamps */
+    sky: GPUTexture;
+    lamps: GPUTexture[];
     frame: GPUBuffer;
     /** the frame with the light in the air, or without it, for the pass that draws that */
     group: GPUBindGroup | null;
@@ -57,7 +60,7 @@ export class Stage extends GameObject {
     readonly flash = { at: [0, 0, 0] as ArrayLike<number>, power: 0 };
 
     private gpu: Gpu | null = null;
-    private readonly ship: Instance;
+    private readonly ship = new Instance([]);
     private light = daylight(7.4);
     /** where the sun stood when the shadows were drawn */
     private baked: number[] = [];
@@ -65,23 +68,38 @@ export class Stage extends GameObject {
     private readonly values = new Float32Array(FRAME_LENGTH);
     private readonly drawing = new Float32Array(20 + JOINTS * 16);
     private readonly view = new Matrix4();
-    private readonly near: Hung[];
-    private readonly batches: Batch[];
-    private readonly sky: Uint8Array;
+    private near: Hung[] = [];
+    private batches: Batch[] = [];
+    private sky = new Uint8Array();
 
     /** `textures` is where the steel pictures are. */
     constructor(private readonly target: LayerGPU, ship: Ship, private readonly textures = "/textures/steel") {
         super();
         this.name = "stage";
-        this.ship = new Instance([new Model(ship.mesh)]);
         this.ship.tint[3] = 1;
+        this.board(ship);
+    }
+
+    /** Another ship. What stands on it is up to you. */
+    board(ship: Ship) {
+        const { things, near, gpu } = this;
+        for (const { body } of near) if (body) things.splice(things.indexOf(body), 1);
+        this.ship.models.splice(0, 1, new Model(ship.mesh));
         this.batches = (["forty", "twenty", "tunnel"] as const).map(kind => new Batch(kind, ship.containers));
         this.sky = skyLight(ship.solids);
         this.near = ship.lamps.map(lamp => {
             const [x, y, z] = lamp.at, body = lamp.cord ? new Instance([new Model(hangingLamp(lamp.cord))]) : null;
-            if (body) { body.tint[3] = 1; this.things.push(body); }
+            if (body) { body.tint[3] = 1; things.push(body); }
             return { lamp, far: 0, at: [x, y, z], room: roomAt(x, y - (lamp.cord ?? 0), z), body, swing: [0, 0, 0, 0] };
         });
+        this.baked = [];
+        if (!gpu) return;
+        this.writeSky(gpu.device, gpu.sky);
+        lampLight(gpu.device, ship.lamps, gpu.lamps);
+    }
+
+    private writeSky(device: GPUDevice, texture: GPUTexture) {
+        device.queue.writeTexture({ texture }, this.sky as Uint8Array<ArrayBuffer>, { bytesPerRow: SKY_SIZE[0], rowsPerImage: SKY_SIZE[1] }, [...SKY_SIZE]);
     }
 
     /** Resolves when everything is on the GPU. */
@@ -217,7 +235,7 @@ export class Stage extends GameObject {
         put(72, cloud[0], cloud[1], cloud[2], time * SPEED % 8000);
                 const hung = this.near.find(({ body }) => body);
         put(76, dome[0], dome[1], dome[2], 0);
-        put(84, hung ? hung.at[0] - hung.lamp.at[0] : 0, hung ? hung.at[2] - hung.lamp.at[2] : 0, 0, 0);
+        put(84, hung ? hung.at[0] - hung.lamp.at[0] : 0, hung ? hung.at[2] - hung.lamp.at[2] : 0, cut.fore, cut.aft);
         put(80, camera.projectionMatrix[10], camera.projectionMatrix[14], width, height);
 
         for (const entry of this.near)
@@ -245,7 +263,7 @@ export class Stage extends GameObject {
         const map = device.createTexture({ label: "shadow", size: [SHADOW_SIZE, SHADOW_SIZE], format: "depth32float", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
         const both = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
         const sky = device.createTexture({ label: "sky light", dimension: "3d", size: [...SKY_SIZE], format: "r8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-        device.queue.writeTexture({ texture: sky }, this.sky as Uint8Array<ArrayBuffer>, { bytesPerRow: SKY_SIZE[0], rowsPerImage: SKY_SIZE[1] }, [...SKY_SIZE]);
+        this.writeSky(device, sky);
         const [colours, normals, roughness, letters] = await Promise.all([steel(device, "diff", this.textures), steel(device, "nor", this.textures), steel(device, "arm", this.textures), lettering(device)]);
 
         const seen = GPUShaderStage.FRAGMENT, picture = (binding: number, viewDimension: GPUTextureViewDimension) => ({ binding, visibility: seen, texture: { viewDimension } });
@@ -264,7 +282,7 @@ export class Stage extends GameObject {
             ],
         });
         const linear = { magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" } as const;
-        const cubes = [noiseCube(device), ...lampLight(device, this.near.map(({ lamp }) => lamp))].map(texture => texture.createView());
+        const lamps = lampLight(device, this.near.map(({ lamp }) => lamp)), cubes = [noiseCube(device), ...lamps].map(texture => texture.createView());
         const share = (air: GPUTextureView) => createBindGroup(device, layout, [
             frame, map.createView(), device.createSampler({ compare: "less", magFilter: "linear", minFilter: "linear" }), sky.createView(),
             device.createSampler({ ...linear, maxAnisotropy: 4 }), device.createSampler({ ...linear, maxAnisotropy: 4, addressModeU: "repeat", addressModeV: "repeat", addressModeW: "repeat" }),
@@ -294,7 +312,7 @@ export class Stage extends GameObject {
 
         const grains = createBuffer(device, this.particles.size * GRAIN * 4, GPUBufferUsage.VERTEX, "particles");
         const shadow = this.prepareShadow(device, map);
-        this.gpu = { device, frame, shadow, group: null, share, air: await this.prepareAir(device, layout, share, shadow), still, skinned, grains, pipelines: { hull, cargo, lit, skinned: skin, containers, textured, ink, sea, sky: heaven, particles } };
+        this.gpu = { device, sky, lamps, frame, shadow, group: null, share, air: await this.prepareAir(device, layout, share, shadow), still, skinned, grains, pipelines: { hull, cargo, lit, skinned: skin, containers, textured, ink, sea, sky: heaven, particles } };
     }
 
     /** Puts the pictures of every scanned model on the GPU, each file once. */

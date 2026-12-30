@@ -9,7 +9,12 @@ const NONE: readonly Solid[] = [];
 export class Solids {
     private readonly cells = new Map<number, Solid[]>();
 
-    constructor(readonly list: readonly Solid[]) {
+    constructor(public list: readonly Solid[]) { this.fill(list); }
+
+    /** Another map. */
+    fill(list: readonly Solid[]) {
+        this.list = list;
+        this.cells.clear();
         for (const solid of list) this.place(solid);
     }
 

@@ -50,6 +50,9 @@ output { font-variant-numeric: tabular-nums; }
 .choice button[aria-pressed="true"] { background: #eef3f4; color: var(--ink); }
 .choice button:focus-visible, .slide input:focus-visible { outline: 2px solid var(--yellow); outline-offset: -2px; }
 
+/* the line under it says what you get */
+.ship { display: grid; gap: 6px; }
+
 /* black on white, scanners don't all read it the other way round */
 .invite { display: flex; gap: 20px; align-items: center; }
 .qr { flex: none; width: 9rem; aspect-ratio: 1; background: #fff; border-radius: 6px; overflow: hidden; }

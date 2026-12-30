@@ -138,6 +138,14 @@ export class Builder {
             min[axis] = Math.min(start, end); max[axis] = Math.max(start, end);
             min[across] = from[across] - width / 2; max[across] = from[across] + width / 2;
             this.box(of("chequer", "#8c9294"), min, max);
+            // the handrails stop you, from both sides and in a jump too, but no bullets
+            for (const s of rails ? [-1, 1] : [])
+            {
+                const low: Point3 = [...min], high: Point3 = [...max];
+                low[1] = top - .3; high[1] = top + 1.6;
+                low[across] = from[across] + s * (width / 2 + .03) - .03; high[across] = low[across] + .06;
+                this.solids.push({ min: low, max: high, surface: "rail", open: true });
+            }
         }
         for (const s of [-1, 1])
         {

@@ -3,7 +3,7 @@ import { INVITE_PARAM } from "@papit/game-network";
 /** The one network the signal server sees, games are found through it by their code. */
 export const APP = "papshooter";
 /** Goes up when an older page can't play with a newer one. */
-export const VERSION = 1;
+export const VERSION = 2;
 /** Same signal server as cards and arrow-warfare. It sleeps when nobody plays, waking takes up to a minute. */
 const SIGNAL = "wss://render-webrtc-signal-server.onrender.com";
 const LOCAL_SIGNAL_PORT = 3599;

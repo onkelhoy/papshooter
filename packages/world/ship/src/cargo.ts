@@ -2,7 +2,7 @@ import type { Ladder, Point3 } from "@web-shooter/mover";
 
 import type { Builder } from "./builder";
 import { dress, HEIGHT, LENGTH, PITCH_X, PITCH_Y, WIDTH } from "./container";
-import { DECK, FLOOR } from "./hull";
+import { DECK, FLOOR, gone, moved } from "./hull";
 import { of } from "./materials";
 import type { Container } from "./types";
 
@@ -65,7 +65,7 @@ export function cargo(b: Builder, containers: Container[], ladders: Ladder[]) {
 
 /** Height of the stack beside a lashing bridge, `side` -1 is the bay toward the bow. */
 function beside(z: number, side: number, index: number) {
-    const bay = BAYS.find(entry => Math.abs(entry.z - (z + side * 7.2)) < 1.5);
+    const here = moved(z, DECK), bay = BAYS.find(entry => !gone(entry.z, DECK) && Math.abs(moved(entry.z, DECK) - (here + side * 7.2)) < 1.5);
     const count = Math.abs(bay?.stacks[index] ?? 0);
     return count <= (outer(index) ? 1 : 0) ? 0 : count * PITCH_Y;
 }
@@ -134,7 +134,7 @@ function coamings(b: Builder) {
 
 /** What's in the hold: two high, in the guides that keep them straight. */
 export function holdCargo(b: Builder, containers: Container[]) {
-    const bays: [number, number[]][] = [[-46.2, [0, 0, 2, 0, 1, 0, 0, 2, 0, 2, 0, 0]], [-32.9, [2, 0, 2, 1, 0, 0, 0, 2, -2, 0, 2, 0]], [-6.2, [0, 2, 0, 2, 2, 0, 0, -1, 2, 0, 1, 2]]];
+    const bays: [number, number[]][] = [[-47.6, [0, 0, 2, 0, 1, 0, 0, 2, 0, 2, 0, 0]], [-33.2, [2, 0, 2, 1, 0, 0, 0, 2, -2, 0, 2, 0]], [-6.2, [0, 2, 0, 2, 2, 0, 0, -1, 2, 0, 1, 2]]];
     for (const [z, stacks] of bays) stacks.forEach((high, index) => {
         const count = Math.abs(high), x = column(index), hx = WIDTH / 2, hz = LENGTH.forty / 2;
         if (!count) return;

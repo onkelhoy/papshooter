@@ -40,6 +40,14 @@ export class Drops {
         return drop;
     }
 
+    /** Nothing lies around any more. */
+    clear() {
+        for (const drop of [...this.list]) this.take(drop);
+        this.returning.length = 0;
+        for (const body of this.walls.values()) this.world.remove(body);
+        this.walls.clear();
+    }
+
     take(drop: Drop) {
         this.world.remove(drop.body);
         this.list.splice(this.list.indexOf(drop), 1);

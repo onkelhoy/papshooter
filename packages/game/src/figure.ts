@@ -1,4 +1,5 @@
-import type { Mesh } from "@papit/game-mesh";
+import type { Mesh, Rig } from "@papit/game-mesh";
+import { Matrix4 } from "@papit/matrix";
 
 /** Everything of a mesh moves with one joint. */
 export function bound(mesh: Mesh, joint: number): Mesh {
@@ -46,3 +47,31 @@ export function joined(parts: Mesh[]): Mesh {
 }
 
 const rgb = (colour: string) => { const value = parseInt(colour.slice(1), 16); return [(value >> 16) / 255, (value >> 8 & 255) / 255, (value & 255) / 255, 1]; };
+
+/** Arms down along the body, the clips leave them stretched out. `swing` radians back and forth. */
+export function hangArms(out: Float32Array, joints: string[], swing = 0) {
+    const chest = joints.indexOf("chest") * 16, base = new Matrix4(out.subarray(chest, chest + 16));
+    for (const [side, s] of [["L", 1], ["R", -1]] as const)
+    {
+        // round the shoulder, then the elbow, from the stretched out arms he was made with
+        const upper = new Matrix4(base).translate(s * .17, 1.375, -.03).rotateX(swing * s).rotateZ(s * -1.36).translate(s * -.17, -1.375, .03);
+        const lower = new Matrix4(upper).translate(s * .53, 1.38, -.08).rotateY(s * -.38).translate(s * -.53, -1.38, .08);
+        joints.forEach((name, i) => {
+            if (!name.endsWith(`.${side}`) || /thigh|shin|foot|toe|shoulder/.test(name)) return;
+            (name.startsWith("upper_arm") ? upper : lower).toFloat32(out, i * 16);
+        });
+    }
+}
+
+/** The clip of dying ends with the back this far under the floor and the feet up. */
+const SUNK = .43, LEGS_UP = .5;
+/** Puts someone who falls on the floor instead: `clock` seconds into the clip. */
+export function layDown(out: Float32Array, { bones }: Rig, joints: string[], clock: number) {
+    const t = Math.max(0, Math.min(1, (clock - .5) / .55)), down = t * t * (3 - 2 * t);
+    joints.forEach((name, i) => {
+        const place = new Matrix4().translate(0, SUNK * down, 0), leg = /^(?:thigh|shin|foot|toe)\.([LR])/.exec(name);
+        if (leg) { const { x, y, z } = bones[joints.indexOf(`thigh.${leg[1]}`)].head; place.translate(x, y, z).rotateX(LEGS_UP * down).translate(-x, -y, -z); }
+        place.multiply(new Matrix4(out.subarray(i * 16, i * 16 + 16))).toFloat32(out, i * 16);
+    });
+    hangArms(out, joints);
+}

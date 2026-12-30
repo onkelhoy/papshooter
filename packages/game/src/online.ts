@@ -1,12 +1,13 @@
 import type { Point3 } from "@web-shooter/mover";
-import { LIMIT, ranked, teamKills, type Death, type Pose, type Room, type Round, type Shot } from "@web-shooter/net";
+import { FALL, LIMIT, ranked, teamKills, type Death, type Pose, type Room, type Round, type Shot } from "@web-shooter/net";
 import { DAMAGE, GUNS } from "@web-shooter/weapons";
 
+import type { Captain } from "./captain";
 import type { Player, World } from "./player";
 import { Soldier, type Kit } from "./soldier";
 
 const POSES_PER_SECOND = 20;
-const HEAD = 3.4, LEGS = .75;
+export const HEAD = 3.4, LEGS = .75;
 
 /** You and the others: sends what you do, shows what they do. */
 export class Online {
@@ -17,7 +18,7 @@ export class Online {
     private thrown = 0;
     private aboard = false;
 
-    constructor(private readonly world: World, private readonly player: Player, readonly room: Room) {
+    constructor(private readonly world: World, private readonly player: Player, readonly room: Room, private readonly captain: Captain) {
         player.foes = (from, direction, reach) => this.aim(from, direction, reach);
         player.onshot = (gun, ends) => this.shot(gun, ends);
         player.ondied = (by, gun, head) => room.died({ by, gun, head });
@@ -38,6 +39,8 @@ export class Online {
             drops.add(made, assets.guns[gun], at, velocity, yaw, spin).id = id;
         });
         room.on("took", ({ drop }) => { const taken = drops.list.find(({ id }) => id === drop); if (taken) drops.take(taken); });
+        room.on("captain", ({ id, gun, head }) => { captain.fall(); this.mourn(this.name(id), gun, head, false); });
+        captain.onfell = (gun, head) => { room.captain({ gun, head }); this.mourn(this.name(room.me), gun, head, true); };
         let number = room.round.number;
         room.on("round", round => {
             if (room.isHost) round.hour = stage.hour;
@@ -52,12 +55,16 @@ export class Online {
     /** Back to being alone. */
     close() {
         const { player } = this;
+        this.captain.onfell = undefined;
         for (const soldier of this.soldiers.values()) soldier.remove();
         this.soldiers.clear();
         player.foes = player.onshot = player.ondied = player.ondrop = player.ontake = player.places = undefined;
         this.world.hud.score(null);
         this.room.leave();
     }
+
+    /** The captain is dead, everyone should know who did it. */
+    private mourn(killer: string | null, gun: string, head: boolean, mine: boolean) { this.world.hud.killed({ killer: killer ?? "Someone", victim: "The captain", gun: GUNS[gun]?.name ?? null, head, mine }); }
 
     private name(id: string | null) { return this.room.round.scores.find(score => score.id === id)?.name ?? null; }
     private teamOf(id: string) { return this.room.round.scores.find(score => score.id === id)?.team; }
@@ -82,7 +89,7 @@ export class Online {
     private place() {
         const { spawns } = this.world.ship, { team } = this.room, foes = [...this.soldiers].filter(([id, soldier]) => soldier.alive && !this.friend(id)).map(([, { at }]) => at);
         const choices = spawns.map(({ at }, i) => ({ i, near: Math.min(80, ...foes.map(foe => Math.hypot(foe[0] - at[0], (foe[1] - at[1]) * 3, foe[2] - at[2]))) + Math.random() * 18, z: at[2] }));
-        const own = team === null ? choices : choices.filter(({ z }) => team === 0 ? z < -30 : z > 30);
+        const own = team === null ? choices : choices.filter(({ z }) => team === 0 ? z < -15 : z > 15);
         return own.sort((a, b) => b.near - a.near)[0].i;
     }
 
@@ -134,8 +141,8 @@ export class Online {
 
     private fell(id: string, { by, gun, head }: Death) {
         const { hud, sound, effects } = this.world, { me } = this.room, soldier = this.soldiers.get(id), killer = by === id ? null : this.name(by);
-        hud.killed({ killer, victim: this.name(id) ?? "Someone", gun: gun && GUNS[gun] ? GUNS[gun].name : null, head, mine: by === me || id === me });
-        if (id === me) hud.say(killer ? `${killer} got you with the ${GUNS[gun ?? ""]?.name ?? "gun"}` : "The sea got you");
+        hud.killed({ killer, victim: this.name(id) ?? "Someone", gun: gun && GUNS[gun] ? GUNS[gun].name : null, head, mine: by === me || id === me, fell: gun === FALL });
+        if (id === me && gun !== FALL) hud.say(killer ? `${killer} got you with the ${GUNS[gun ?? ""]?.name ?? "gun"}` : "The sea got you");
         if (soldier) { effects.blood([soldier.at[0], soldier.at[1] + 1.1, soldier.at[2]], 8); sound.at("body", soldier.at, { volume: .7, near: 4, rate: .7 }); }
     }
 

@@ -45,7 +45,7 @@ fn mirrored(p: vec3f, r: vec3f, edge: f32) -> vec4f {
     let toward = -r.x * s;
     if (toward <= .02 || abs(p.x) < 6) { return vec4f(0); }
     let t = max(edge, 0) / toward;
-    let z = p.z + r.z * t;
+    let z = plan(p.z + r.z * t);
     let y = p.y + r.y * t;
     let ends = smoothstep(${(BOW + 4).toFixed(1)}, ${(BOW + 16).toFixed(1)}, z) * smoothstep(${(STERN + 1).toFixed(1)}, ${(STERN - 2).toFixed(1)}, z);
     // only its colours, run together: the water is never still enough for more
@@ -61,7 +61,8 @@ fn mirrored(p: vec3f, r: vec3f, edge: f32) -> vec4f {
     let time = frame.eye.w;
     let edge = abs(p.x) - hullWidth(p.z, 0);
     let metres = length(fwidth(p.xz));
-    let along = p.z > ${(BOW + 3).toFixed(1)} && p.z < ${STERN.toFixed(1)};
+    let shipZ = plan(p.z);
+    let along = shipZ > ${(BOW + 3).toFixed(1)} && shipZ < ${STERN.toFixed(1)};
     if (along && edge < -.12) { discard; } // that's the ship
 
     let ray = p - frame.eye.xyz;
@@ -108,7 +109,7 @@ fn mirrored(p: vec3f, r: vec3f, edge: f32) -> vec4f {
     if (along && edge < 4)
     {
         let sway = sin(time * .8 + soft(p.xz / 14) * 6.28);
-        let width = (.34 + 1.5 * smoothstep(-50, -80, p.z)) * (1 + .4 * sway);
+        let width = (.34 + 1.5 * smoothstep(-50, -80, shipZ)) * (1 + .4 * sway);
         let rough = fbm(vec3f(w / .9, time * .05));
         let band = 1 - smoothstep(width - .04, width + .04, edge + (rough - .5) * .55);
         let holes = smoothstep(.36, .46, fbm(vec3f(w / .32, time * -.06)));
@@ -116,7 +117,7 @@ fn mirrored(p: vec3f, r: vec3f, edge: f32) -> vec4f {
         foam = max(band * max(holes, 1 - smoothstep(0, .1, edge)), loose * .7) * pixels(.25, metres);
     }
     // the wake: churned water behind the stern, spreading and dying down, and two lines off the bow
-    let behind = p.z - ${(STERN - 1).toFixed(1)};
+    let behind = shipZ - ${(STERN - 1).toFixed(1)};
     if (behind > 0)
     {
         let reach = 10 + behind * .13;
@@ -125,7 +126,7 @@ fn mirrored(p: vec3f, r: vec3f, edge: f32) -> vec4f {
         foam = max(foam, within * exp(-behind / 42) * smoothstep(.44, .6, churn) * pixels(.8, metres));
         colour = mix(colour, colour * 1.16 + .02 * day, within * exp(-behind / 110));
     }
-    let bow = p.z - ${(BOW + 5).toFixed(1)};
+    let bow = p.z - frame.swing.z - ${(BOW + 5).toFixed(1)};
     if (bow > 0)
     {
         let off = abs(abs(p.x) - 3 - bow * .36 - (soft(w / 6) - .5) * 1.6);

@@ -4,7 +4,7 @@ A fast shooter in the browser on one big cargo ship in the misty North Sea. WebG
 
 **Play: https://onkelhoy.github.io/papshooter/** (needs a browser with WebGPU: Safari 26+, Chrome, Edge)
 
-Alone, or with up to ten: make a game, share the link, the QR code or its four letters. Free for all or teams. On a phone there's a joystick, and buttons you can move.
+Alone, or with up to ten: make a game, share the link, the QR code or its four letters. Free for all or teams. The ship comes in three lengths, the small one has nothing below deck. On a phone there's a joystick, and buttons you can move.
 
 ## Packages
 

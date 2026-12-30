@@ -1,6 +1,8 @@
 import type { Mesh } from "@papit/game-mesh";
 import type { Ladder, Point3, Solid } from "@web-shooter/mover";
 
+import type { Size } from "./hull";
+
 export type Pipe = {
     from: Point3;
     to: Point3;
@@ -41,6 +43,12 @@ export type PropModel = "barrel-red" | "barrel-blue" | "barrel-rust" | "crate" |
 
 /** The map as data. Nothing in here draws, moves or makes noise. */
 export type Ship = {
+    size: Size;
+    /** z of the ends */
+    bow: number;
+    stern: number;
+    /** mouths of the ventilators, warm air comes out */
+    vents: Point3[];
     mesh: Mesh;
     containers: Container[];
     props: Prop[];
